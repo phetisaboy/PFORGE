@@ -128,7 +128,11 @@ export default function LinuxLabPage() {
       cmdline: "tsc=reliable mitigations=off random.trust_cpu=on",
       autostart: true,
       disable_keyboard: true,
-      disable_mouse: true
+      disable_mouse: true,
+      net_device: {
+        type: "virtio",
+        relay_url: "fetch"
+      }
     });
 
     emulatorRef.current = emulator;
