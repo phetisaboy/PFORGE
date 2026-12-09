@@ -119,7 +119,7 @@ export default function Sidebar({
               : "text-slate-400 hover:bg-white/5 hover:text-white"
           }`}
         >
-          <span className="text-lg">\u2699</span>
+          <span className="text-lg">{"\u2699"}</span>
           <span className="font-medium">Settings</span>
         </Link>
 
