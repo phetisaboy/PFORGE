@@ -230,6 +230,7 @@ function IssuesWorkspace() {
   const [query, setQuery] = useState("");
   const [severity, setSeverity] = useState("all");
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Restore browser-stored workspace records after hydration. */
   useEffect(() => {
     const records = readEngagements();
     setFindings(
@@ -238,6 +239,7 @@ function IssuesWorkspace() {
       )
     );
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const filtered = useMemo(() => {
     return findings.filter((item) => {
@@ -324,6 +326,7 @@ function RecordsWorkspace({ view }: { view: string }) {
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState("");
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Load the selected local workspace view after hydration. */
   useEffect(() => {
     try {
       const value = JSON.parse(
@@ -338,6 +341,7 @@ function RecordsWorkspace({ view }: { view: string }) {
     setStatus(config.statuses[0]);
     setMessage("");
   }, [view, config.statuses]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -471,6 +475,7 @@ function IntegrationsWorkspace() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [expanded, setExpanded] = useState<string | null>(null);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Restore saved integration notes from browser storage. */
   useEffect(() => {
     try {
       const value = JSON.parse(localStorage.getItem(INTEGRATION_KEY) || "{}");
@@ -481,6 +486,7 @@ function IntegrationsWorkspace() {
       setNotes({});
     }
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   function saveNote(name: string, value: string) {
     const next = { ...notes, [name]: value };
@@ -594,6 +600,7 @@ function OnboardingWorkspace() {
 
   const [completed, setCompleted] = useState<string[]>([]);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Restore onboarding checklist state from browser storage. */
   useEffect(() => {
     try {
       const value = JSON.parse(localStorage.getItem(ONBOARDING_KEY) || "[]");
@@ -602,6 +609,7 @@ function OnboardingWorkspace() {
       setCompleted([]);
     }
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   function toggle(task: string) {
     const next = completed.includes(task)
