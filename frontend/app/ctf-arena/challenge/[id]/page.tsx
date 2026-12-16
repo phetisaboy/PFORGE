@@ -40,11 +40,12 @@ function CtfChallengeContent() {
     lastRefreshAt: 0,
   });
 
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(0);
   const [revealedHints, setRevealedHints] = useState(0);
   const [flagInput, setFlagInput] = useState("");
   const [feedback, setFeedback] = useState("");
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Restore browser-only challenge state after hydration. */
   useEffect(() => {
     try {
       const progress = localStorage.getItem(PROGRESS_KEY);
@@ -70,8 +71,10 @@ function CtfChallengeContent() {
       setFeedback("Saved progress could not be loaded. Your challenge remains available.");
     }
 
+    setNow(Date.now());
     setHydrated(true);
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (!hydrated) return;
