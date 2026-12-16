@@ -176,6 +176,7 @@ export default function AIWorkspace() {
         <button type="button" onClick={() => setEditingTitle(false)} className="rounded-md border border-white/10 px-3 py-2 text-xs text-neutral-300">Cancel</button>
       </form>}
 
+      {!engagementsLoaded && mode === "cloud" && <p role="status" className="text-xs text-neutral-500">Loading records from the selected workspace…</p>}
       {workspaceError && <p role="status" className="rounded-lg border border-amber-400/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-100/80">{workspaceError}</p>}
       {mode === "local" && <p className="text-[10px] text-amber-200/70">Assessment records are shown from this browser only; they are not synced to a cloud workspace.</p>}
       <div className="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-white/10 bg-[#0c0c0c]">
