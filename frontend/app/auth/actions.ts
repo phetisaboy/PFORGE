@@ -91,7 +91,7 @@ export async function updateProfile(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
-    .update({ display_name: displayName || null, updated_at: new Date().toISOString() })
+    .update({ display_name: displayName || null })
     .eq("id", verifiedUser.id);
 
   if (error) redirect("/account?error=profile-save-failed");
