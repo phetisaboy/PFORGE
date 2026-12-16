@@ -133,8 +133,11 @@ export default function DashboardPage() {
   const [engagements, setEngagements] = useState<Engagement[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [period, setPeriod] = useState("30");
+  const [now, setNow] = useState(0);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Load local dashboard records after browser hydration. */
   useEffect(() => {
+    setNow(Date.now());
     setEngagements(readEngagements());
     setLoaded(true);
 
@@ -147,6 +150,7 @@ export default function DashboardPage() {
       window.removeEventListener("storage", refresh);
     };
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const findings = useMemo(
     () => engagements.flatMap((item) =>
@@ -185,7 +189,6 @@ export default function DashboardPage() {
 
   const maxSeverity = Math.max(1, ...severityCounts.map((item) => item.count));
 
-  const now = Date.now();
   const days = Number(period);
   const trend = Array.from({ length: 7 }, (_, index) => {
     const day = new Date(now);
