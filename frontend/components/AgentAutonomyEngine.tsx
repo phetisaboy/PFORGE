@@ -583,7 +583,7 @@ export default function AgentAutonomyEngine({ engagement }: Props) {
                 ["Finding documentation review", saved.review?.findingReviews],
               ] as Array<[string, unknown]>).map(([heading, content]) => (
                 <article key={String(heading)} className="rounded-2xl border border-white/[0.08] bg-[#0b1222] p-5">
-                  <h3 className="text-sm font-semibold text-neutral-200">{heading}</h3>
+                  <h3 className="text-sm font-semibold text-neutral-200">{String(heading)}</h3>
                   <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-slate-300">{getText(content) || "This review section will appear after the first agent run."}</p>
                 </article>
               ))}
