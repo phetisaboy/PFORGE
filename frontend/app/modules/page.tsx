@@ -1,0 +1,725 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+
+type WorkspaceRecord = {
+  id: string;
+  title: string;
+  detail: string;
+  status: string;
+  createdAt: string;
+};
+
+type Finding = {
+  id?: string;
+  title?: string;
+  name?: string;
+  severity?: string;
+  status?: string;
+  description?: string;
+  createdAt?: string;
+};
+
+type Engagement = {
+  id?: string;
+  name?: string;
+  findings?: Finding[];
+};
+
+const ENGAGEMENT_KEY = "probeforge-ai-pentest-agent-v1";
+const RECORD_PREFIX = "pforge-module-records-v1-";
+const INTEGRATION_KEY = "pforge-integration-settings-v1";
+const ONBOARDING_KEY = "pforge-onboarding-v1";
+
+const moduleInfo: Record<string, { title: string; description: string }> = {
+  issues: {
+    title: "Issues",
+    description: "Review and organize observations recorded in PFORGE engagements.",
+  },
+  "pr-reviews": {
+    title: "PR Reviews",
+    description: "Track pull request security review records and review notes.",
+  },
+  integrations: {
+    title: "Integrations",
+    description: "Manage source-control provider setup notes and connection status.",
+  },
+  billing: {
+    title: "Billing & Usage",
+    description: "Review billing configuration and workspace usage information.",
+  },
+  repositories: {
+    title: "Repositories",
+    description: "Maintain a local inventory of repositories and their ownership.",
+  },
+  domains: {
+    title: "Domains",
+    description: "Maintain a domain inventory and ownership records.",
+  },
+  perimeter: {
+    title: "Perimeter",
+    description: "Organize known external assets and perimeter review notes.",
+  },
+  "asset-discovery": {
+    title: "Asset Discovery",
+    description: "Record assets discovered through authorized inventory processes.",
+  },
+  "supply-chain": {
+    title: "Supply Chain",
+    description: "Track software components, dependencies and supply-chain notes.",
+  },
+  containers: {
+    title: "Containers",
+    description: "Maintain a container inventory and review records.",
+  },
+  knowledge: {
+    title: "Knowledge",
+    description: "Keep security references, documentation and internal notes.",
+  },
+  api: {
+    title: "API",
+    description: "Review API workspace information and integration guidance.",
+  },
+  support: {
+    title: "Support",
+    description: "Prepare support requests and keep local support notes.",
+  },
+  onboarding: {
+    title: "Workspace onboarding",
+    description: "Set up the essential parts of your PFORGE workspace.",
+  },
+};
+
+const recordConfig: Record<string, {
+  singular: string;
+  titlePlaceholder: string;
+  detailPlaceholder: string;
+  statuses: string[];
+}> = {
+  "pr-reviews": {
+    singular: "Review record",
+    titlePlaceholder: "Pull request or review title",
+    detailPlaceholder: "Record the repository, PR reference and review notes...",
+    statuses: ["Pending", "In review", "Completed", "Needs attention"],
+  },
+  repositories: {
+    singular: "Repository",
+    titlePlaceholder: "Repository name",
+    detailPlaceholder: "Provider, repository URL, owner and notes...",
+    statuses: ["Inventory", "In scope", "Out of scope", "Archived"],
+  },
+  domains: {
+    singular: "Domain",
+    titlePlaceholder: "example.com",
+    detailPlaceholder: "Owner, purpose, authorization and review notes...",
+    statuses: ["Recorded", "In scope", "Out of scope", "Needs review"],
+  },
+  perimeter: {
+    singular: "Perimeter asset",
+    titlePlaceholder: "Asset name or reference",
+    detailPlaceholder: "Asset owner, source and authorized review notes...",
+    statuses: ["Recorded", "Needs review", "Reviewed", "Out of scope"],
+  },
+  "asset-discovery": {
+    singular: "Asset",
+    titlePlaceholder: "Asset name or identifier",
+    detailPlaceholder: "Source, owner, discovery date and notes...",
+    statuses: ["Recorded", "Needs verification", "Verified by user", "Archived"],
+  },
+  "supply-chain": {
+    singular: "Component",
+    titlePlaceholder: "Package or component name",
+    detailPlaceholder: "Version, source, license and review notes...",
+    statuses: ["Recorded", "Needs review", "Reviewed", "Accepted"],
+  },
+  containers: {
+    singular: "Container record",
+    titlePlaceholder: "Container or image name",
+    detailPlaceholder: "Image reference, owner, environment and notes...",
+    statuses: ["Recorded", "Needs review", "Reviewed", "Archived"],
+  },
+  knowledge: {
+    singular: "Knowledge entry",
+    titlePlaceholder: "Reference title",
+    detailPlaceholder: "Add a security reference, documentation summary or notes...",
+    statuses: ["Draft", "Available", "Needs update", "Archived"],
+  },
+  support: {
+    singular: "Support request",
+    titlePlaceholder: "Support topic",
+    detailPlaceholder: "Describe the issue or question. This is saved locally only...",
+    statuses: ["Draft", "Prepared", "Resolved"],
+  },
+};
+
+const providers = [
+  {
+    name: "GitHub",
+    mark: "GH",
+    description: "Source code hosting and repository collaboration.",
+  },
+  {
+    name: "GitLab",
+    mark: "GL",
+    description: "Repository hosting and development workflows.",
+  },
+  {
+    name: "Bitbucket",
+    mark: "BB",
+    description: "Git repository hosting and team collaboration.",
+  },
+  {
+    name: "Azure Repos",
+    mark: "AZ",
+    description: "Source control within Azure DevOps.",
+  },
+];
+
+function Panel({ children }: { children: React.ReactNode }) {
+  return (
+    <section className="rounded-xl border border-white/[0.08] bg-slate-950/30 p-5">
+      {children}
+    </section>
+  );
+}
+
+function EmptyState({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="py-10 text-center">
+      <div className="mx-auto flex size-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-lg text-slate-400">
+        P
+      </div>
+      <h3 className="mt-4 font-semibold text-white">{title}</h3>
+      <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-400">
+        {description}
+      </p>
+    </div>
+  );
+}
+
+function readEngagements(): Engagement[] {
+  try {
+    const parsed: unknown = JSON.parse(
+      localStorage.getItem(ENGAGEMENT_KEY) || "[]"
+    );
+
+    if (Array.isArray(parsed)) return parsed as Engagement[];
+
+    if (parsed && typeof parsed === "object") {
+      const data = parsed as Record<string, unknown>;
+      if (Array.isArray(data.engagements)) return data.engagements as Engagement[];
+      if (Array.isArray(data.records)) return data.records as Engagement[];
+    }
+  } catch {
+    // Ignore invalid local records.
+  }
+
+  return [];
+}
+
+function IssuesWorkspace() {
+  const [findings, setFindings] = useState<Finding[]>([]);
+  const [query, setQuery] = useState("");
+  const [severity, setSeverity] = useState("all");
+
+  useEffect(() => {
+    const records = readEngagements();
+    setFindings(
+      records.flatMap((record) =>
+        Array.isArray(record.findings) ? record.findings : []
+      )
+    );
+  }, []);
+
+  const filtered = useMemo(() => {
+    return findings.filter((item) => {
+      const searchable =
+        `${item.title || ""} ${item.name || ""} ${item.description || ""}`.toLowerCase();
+
+      return (
+        (!query || searchable.includes(query.toLowerCase())) &&
+        (severity === "all" ||
+          (item.severity || "").toLowerCase() === severity)
+      );
+    });
+  }, [findings, query, severity]);
+
+  const levels = ["Critical", "High", "Medium", "Low"];
+
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {levels.map((level) => (
+          <Panel key={level}>
+            <p className="text-xs uppercase tracking-wider text-slate-500">{level}</p>
+            <p className="mt-2 text-3xl font-semibold text-white">
+              {findings.filter((item) =>
+                (item.severity || "").toLowerCase() === level.toLowerCase()
+              ).length}
+            </p>
+          </Panel>
+        ))}
+      </div>
+
+      <Panel>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search findings..."
+            className="min-h-11 flex-1 rounded-lg border border-white/10 bg-slate-950 px-4 text-sm text-white outline-none focus:border-neutral-400/50"
+          />
+          <select
+            value={severity}
+            onChange={(event) => setSeverity(event.target.value)}
+            className="min-h-11 rounded-lg border border-white/10 bg-slate-950 px-3 text-sm text-slate-300"
+          >
+            <option value="all">All severities</option>
+            {levels.map((level) => (
+              <option key={level} value={level.toLowerCase()}>{level}</option>
+            ))}
+          </select>
+        </div>
+
+        {filtered.length === 0 ? (
+          <EmptyState
+            title="No findings available"
+            description="Findings from your existing Agent engagements will appear here. PFORGE does not invent or independently verify vulnerabilities."
+          />
+        ) : (
+          <div className="mt-5 divide-y divide-white/[0.07]">
+            {filtered.map((item, index) => (
+              <div key={item.id || `${item.title || item.name}-${index}`} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-medium text-white">{item.title || item.name || "Untitled finding"}</p>
+                  <p className="mt-1 text-sm text-slate-400">{item.description || "No description supplied."}</p>
+                </div>
+                <div className="flex gap-2 text-xs text-slate-300">
+                  <span className="rounded-full border border-white/10 px-3 py-1">{item.severity || "Unclassified"}</span>
+                  <span className="rounded-full border border-white/10 px-3 py-1">{item.status || "Unverified"}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function RecordsWorkspace({ view }: { view: string }) {
+  const config = recordConfig[view];
+  const [records, setRecords] = useState<WorkspaceRecord[]>([]);
+  const [title, setTitle] = useState("");
+  const [detail, setDetail] = useState("");
+  const [status, setStatus] = useState(config.statuses[0]);
+  const [query, setQuery] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    try {
+      const value = JSON.parse(
+        localStorage.getItem(RECORD_PREFIX + view) || "[]"
+      );
+      setRecords(Array.isArray(value) ? value as WorkspaceRecord[] : []);
+    } catch {
+      setRecords([]);
+    }
+    setTitle("");
+    setDetail("");
+    setStatus(config.statuses[0]);
+    setMessage("");
+  }, [view, config.statuses]);
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!title.trim()) {
+      setMessage("Enter a title before saving.");
+      return;
+    }
+
+    const next: WorkspaceRecord[] = [
+      {
+        id: `${Date.now()}-${records.length}`,
+        title: title.trim(),
+        detail: detail.trim(),
+        status,
+        createdAt: new Date().toISOString(),
+      },
+      ...records,
+    ];
+
+    try {
+      localStorage.setItem(RECORD_PREFIX + view, JSON.stringify(next));
+      setRecords(next);
+      setTitle("");
+      setDetail("");
+      setStatus(config.statuses[0]);
+      setMessage("Record saved in this browser.");
+    } catch {
+      setMessage("Unable to save. Check browser storage availability.");
+    }
+  }
+
+  function remove(id: string) {
+    const next = records.filter((item) => item.id !== id);
+    try {
+      localStorage.setItem(RECORD_PREFIX + view, JSON.stringify(next));
+      setRecords(next);
+    } catch {
+      setMessage("Unable to update browser storage.");
+    }
+  }
+
+  const filtered = records.filter((item) =>
+    `${item.title} ${item.detail} ${item.status}`.toLowerCase().includes(query.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-5">
+      <Panel>
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-white">Add {config.singular}</h2>
+            <p className="mt-1 text-sm text-slate-400">Create a workspace record. Records are stored locally in this browser.</p>
+          </div>
+          <span className="rounded-full border border-amber-500/20 bg-amber-500/[0.07] px-3 py-1 text-xs text-amber-300">Local records</span>
+        </div>
+
+        <form onSubmit={save} className="mt-5 space-y-3">
+          <input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder={config.titlePlaceholder}
+            maxLength={180}
+            className="min-h-11 w-full rounded-lg border border-white/10 bg-slate-950 px-4 text-sm text-white outline-none focus:border-neutral-400/50"
+          />
+          <textarea
+            value={detail}
+            onChange={(event) => setDetail(event.target.value)}
+            placeholder={config.detailPlaceholder}
+            rows={3}
+            maxLength={4000}
+            className="w-full rounded-lg border border-white/10 bg-slate-950 p-3 text-sm text-white outline-none focus:border-neutral-400/50"
+          />
+          <div className="flex flex-wrap gap-3">
+            <select
+              value={status}
+              onChange={(event) => setStatus(event.target.value)}
+              className="min-h-10 rounded-lg border border-white/10 bg-slate-950 px-3 text-sm text-slate-300"
+            >
+              {config.statuses.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+            <button type="submit" className="rounded-lg bg-neutral-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-neutral-500">
+              Save record
+            </button>
+          </div>
+          {message && <p role="status" className="text-xs text-slate-400">{message}</p>}
+        </form>
+      </Panel>
+
+      <Panel>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-semibold text-white">{config.singular} inventory</h2>
+            <p className="mt-1 text-sm text-slate-400">{records.length} saved records</p>
+          </div>
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search records..."
+            className="min-h-10 rounded-lg border border-white/10 bg-slate-950 px-3 text-sm text-white outline-none focus:border-neutral-400/50"
+          />
+        </div>
+
+        {filtered.length === 0 ? (
+          <EmptyState title="No records yet" description="Add a record above to start organizing this workspace." />
+        ) : (
+          <div className="mt-4 divide-y divide-white/[0.07]">
+            {filtered.map((item) => (
+              <article key={item.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <h3 className="font-medium text-white">{item.title}</h3>
+                  <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-400">{item.detail || "No additional notes."}</p>
+                  <p className="mt-2 text-xs text-slate-500">{new Date(item.createdAt).toLocaleString()}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">{item.status}</span>
+                  <button type="button" onClick={() => remove(item.id)} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-400 hover:text-white">
+                    Delete
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function IntegrationsWorkspace() {
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const value = JSON.parse(localStorage.getItem(INTEGRATION_KEY) || "{}");
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        setNotes(value as Record<string, string>);
+      }
+    } catch {
+      setNotes({});
+    }
+  }, []);
+
+  function saveNote(name: string, value: string) {
+    const next = { ...notes, [name]: value };
+    setNotes(next);
+    try {
+      localStorage.setItem(INTEGRATION_KEY, JSON.stringify(next));
+    } catch {
+      // Keep the current input usable.
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <Panel>
+        <h2 className="font-semibold text-white">Source control providers</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-400">
+          Provider setup notes are available. OAuth, credential storage and live repository access are not connected by this interface.
+        </p>
+      </Panel>
+      <div className="grid gap-4 md:grid-cols-2">
+        {providers.map((provider) => (
+          <Panel key={provider.name}>
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex size-11 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] font-bold text-white">{provider.mark}</span>
+              <span className="rounded-full border border-amber-500/20 px-3 py-1 text-xs text-amber-300">Not connected</span>
+            </div>
+            <h3 className="mt-4 font-semibold text-white">{provider.name}</h3>
+            <p className="mt-1 text-sm text-slate-400">{provider.description}</p>
+            <button type="button" onClick={() => setExpanded(expanded === provider.name ? null : provider.name)} className="mt-4 rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-200">
+              {expanded === provider.name ? "Close setup notes" : "Configure"}
+            </button>
+            {expanded === provider.name && (
+              <textarea
+                value={notes[provider.name] || ""}
+                onChange={(event) => saveNote(provider.name, event.target.value)}
+                placeholder="Add provider setup notes..."
+                rows={3}
+                className="mt-3 w-full rounded-lg border border-white/10 bg-slate-950 p-3 text-sm text-white"
+              />
+            )}
+          </Panel>
+        ))}
+      </div>
+      <Panel>
+        <h3 className="font-semibold text-white">Other integration categories</h3>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {["Cloud infrastructure", "Knowledge sources", "Team services"].map((name) => (
+            <span key={name} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-400">{name}</span>
+          ))}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+function BillingWorkspace() {
+  const metrics = [
+    ["Credit balance", "Not connected"],
+    ["PR review allowance", "Not configured"],
+    ["Monthly usage", "Unavailable"],
+  ];
+
+  return (
+    <div className="space-y-5">
+      <Panel>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-semibold text-white">Billing & Usage</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-400">Billing workspace interface. No payment provider is connected.</p>
+          </div>
+          <span className="rounded-full border border-amber-500/20 px-3 py-1.5 text-xs text-amber-300">Not connected</span>
+        </div>
+      </Panel>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {metrics.map(([label, value]) => (
+          <Panel key={label}>
+            <p className="text-sm text-slate-400">{label}</p>
+            <p className="mt-3 text-xl font-semibold text-white">{value}</p>
+          </Panel>
+        ))}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {[
+          ["Plans & subscriptions", "Plan selection will be enabled after pricing and subscription services are configured."],
+          ["Payment methods", "Payment details must be collected through a secure payment provider."],
+          ["Auto top-up & spending limits", "Automatic charges and monthly spending caps are not active."],
+          ["Enterprise & startup plans", "Plan details and eligibility have not yet been configured."],
+        ].map(([title, description]) => (
+          <Panel key={title}>
+            <h3 className="font-semibold text-white">{title}</h3>
+            <p className="mt-2 text-sm leading-6 text-slate-400">{description}</p>
+          </Panel>
+        ))}
+      </div>
+      <Panel>
+        <h3 className="font-semibold text-white">Billing history</h3>
+        <EmptyState title="No transactions" description="Transactions will appear here after a secure billing provider is connected." />
+      </Panel>
+    </div>
+  );
+}
+
+function OnboardingWorkspace() {
+  const tasks = [
+    "Review workspace settings",
+    "Record your first repository",
+    "Add an authorized domain",
+    "Review the integrations page",
+    "Plan your next pentest",
+  ];
+
+  const [completed, setCompleted] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const value = JSON.parse(localStorage.getItem(ONBOARDING_KEY) || "[]");
+      setCompleted(Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
+    } catch {
+      setCompleted([]);
+    }
+  }, []);
+
+  function toggle(task: string) {
+    const next = completed.includes(task)
+      ? completed.filter((item) => item !== task)
+      : [...completed, task];
+
+    setCompleted(next);
+    try {
+      localStorage.setItem(ONBOARDING_KEY, JSON.stringify(next));
+    } catch {
+      // Checklist remains interactive for this session.
+    }
+  }
+
+  return (
+    <Panel>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="font-semibold text-white">Workspace setup checklist</h2>
+          <p className="mt-1 text-sm text-slate-400">Track your initial PFORGE setup.</p>
+        </div>
+        <span className="text-sm font-semibold text-neutral-300">{completed.length}/{tasks.length}</span>
+      </div>
+      <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/10">
+        <div className="h-full rounded-full bg-neutral-500 transition-all" style={{ width: `${completed.length / tasks.length * 100}%` }} />
+      </div>
+      <div className="mt-5 space-y-3">
+        {tasks.map((task) => (
+          <label key={task} className="flex cursor-pointer items-center gap-3 rounded-lg border border-white/[0.07] p-3 text-sm text-slate-200">
+            <input type="checkbox" checked={completed.includes(task)} onChange={() => toggle(task)} className="size-4 accent-neutral-500" />
+            {task}
+          </label>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+function ApiWorkspace() {
+  return (
+    <div className="space-y-5">
+      <Panel>
+        <h2 className="font-semibold text-white">API workspace</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-400">
+          API management interface placeholder. No API keys or live endpoints are generated by this page.
+        </p>
+      </Panel>
+      <Panel>
+        <h3 className="font-semibold text-white">Integration readiness</h3>
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-400">
+          <li>Define authenticated API routes.</li>
+          <li>Implement permission checks and rate limits.</li>
+          <li>Document request and response schemas.</li>
+          <li>Configure audit logging and key rotation.</li>
+        </ul>
+      </Panel>
+    </div>
+  );
+}
+
+function PRReviewsWorkspace() {
+  return (
+    <div className="space-y-5">
+      <Panel>
+        <h2 className="font-semibold text-white">Pull request security reviews</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-400">
+          Track review records here. Automated repository review requires a connected provider and a separately implemented review service.
+        </p>
+        <Link href="/modules?view=integrations" className="mt-4 inline-flex rounded-lg border border-white/10 px-4 py-2 text-sm text-slate-200">
+          View integrations
+        </Link>
+      </Panel>
+      <RecordsWorkspace view="pr-reviews" />
+    </div>
+  );
+}
+
+export default function ModulesPage() {
+  const searchParams = useSearchParams();
+  const view = searchParams.get("view") || "issues";
+  const info = moduleInfo[view] || {
+    title: view.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()),
+    description: "PFORGE security workspace.",
+  };
+
+  const genericViews = Object.keys(recordConfig);
+
+  return (
+    <main className="mx-auto min-h-screen max-w-[1500px] space-y-7 p-5 md:p-9">
+      <header className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-400">PFORGE / WORKSPACE</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-3xl font-bold text-white">{info.title}</h1>
+          <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-400">Workspace module</span>
+        </div>
+        <p className="max-w-3xl text-sm leading-6 text-slate-400">{info.description}</p>
+      </header>
+
+      {view === "issues" && <IssuesWorkspace />}
+      {view === "pr-reviews" && <PRReviewsWorkspace />}
+      {view === "integrations" && <IntegrationsWorkspace />}
+      {view === "billing" && <BillingWorkspace />}
+      {view === "onboarding" && <OnboardingWorkspace />}
+      {view === "api" && <ApiWorkspace />}
+      {genericViews.includes(view) && view !== "pr-reviews" && (
+        <RecordsWorkspace view={view} />
+      )}
+
+      {!moduleInfo[view] && (
+        <Panel>
+          <EmptyState title="Module not found" description="Choose a module from the PFORGE navigation." />
+          <Link href="/dashboard" className="mt-4 inline-flex text-sm text-neutral-300">Return to dashboard</Link>
+        </Panel>
+      )}
+
+      <footer className="border-t border-white/[0.07] pt-5 text-xs text-slate-500">
+        PFORGE SECURITY WORKSPACE | LOCAL RECORDS ARE NOT INDEPENDENTLY VERIFIED
+      </footer>
+    </main>
+  );
+}

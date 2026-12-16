@@ -1,176 +1,95 @@
+"use client";
 
-const activities = [
-  {
-    title: "Welcome to PROBEFORGE",
-    description: "Your security workstation is ready to be configured.",
-    time: "Just now",
-    type: "SYSTEM",
-  },
-  {
-    title: "Development environment",
-    description: "Frontend foundation initialized successfully.",
-    time: "Today",
-    type: "PROJECT",
-  },
-  {
-    title: "Security workspace",
-    description: "Your investigations and engagements will appear here.",
-    time: "Waiting",
-    type: "WORKSPACE",
-  },
-];
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 
-const stats = [
-  { label: "Active Engagements", value: "00", icon: "◎" },
-  { label: "CTF Challenges Solved", value: "00", icon: "⚑" },
-  { label: "Research Findings", value: "00", icon: "◇" },
-  { label: "Lab Sessions", value: "00", icon: "⌘" },
+const steps = [
+  { id: "settings", title: "Review workspace settings", detail: "Configure your workspace preferences.", href: "/settings", action: "Review" },
+  { id: "repository", title: "Record your first repository", detail: "Keep track of a repository you own or are authorized to assess.", href: "/modules?view=repositories", action: "Add" },
+  { id: "domain", title: "Add an authorized domain", detail: "Record a domain and its approved assessment scope.", href: "/modules?view=domains", action: "Add" },
+  { id: "integrations", title: "Review integrations", detail: "Explore supported source-control and service providers.", href: "/modules?view=integrations", action: "Connect" },
+  { id: "agent", title: "Plan your next pentest", detail: "Plan and document authorized security work.", href: "/red-team", action: "Open" }
 ];
 
 export default function Home() {
+  const [done, setDone] = useState<string[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    try {
+      const value = JSON.parse(localStorage.getItem("pforge-home-onboarding-v1") || "[]");
+      if (Array.isArray(value)) setDone(value.filter((item): item is string => typeof item === "string"));
+    } catch {
+      setDone([]);
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+
+  const completed = useMemo(() => steps.filter((step) => done.includes(step.id)).length, [done]);
+
+  function toggle(id: string) {
+    const next = done.includes(id) ? done.filter((item) => item !== id) : [...done, id];
+    setDone(next);
+    try { localStorage.setItem("pforge-home-onboarding-v1", JSON.stringify(next)); } catch {}
+  }
+
   return (
-    <div className="mx-auto max-w-[1400px] p-5 md:p-9">
-      <div className="mb-9">
-        <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-blue-400">
-          YOUR SECURITY WORKSPACE
-        </p>
+    <div className="mx-auto max-w-[1500px] space-y-7">
+      <section className="flex flex-col justify-between gap-5 rounded-2xl border border-white/[0.07] bg-gradient-to-br from-[#111F3B] via-[#0D172B] to-[#0B1020] p-5 sm:p-7 lg:flex-row lg:items-center">
+        <div>
+          <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-neutral-400">PFORGE / WORKSPACE</p>
+          <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">What do you want to secure today?</h2>
+          <p className="mt-2 max-w-2xl text-xs leading-6 text-slate-400">Organize authorized security work, review recorded findings and plan your next assessment.</p>
+        </div>
+        <Link href="/pentests" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-neutral-600 px-5 text-xs font-semibold text-white shadow-lg shadow-neutral-950/30 hover:bg-neutral-500">Start a pentest <span className="ml-3">→</span></Link>
+      </section>
 
-        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-          Welcome to <span className="text-blue-500">PROBEFORGE.</span>
-        </h1>
-
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
-          Your environment for security assessments, practical learning,
-          CTF challenges and AI-assisted security research.
-        </p>
-      </div>
-
-      {/* Workspace statistics */}
-      <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => (
-          <div
-            key={stat.label}
-            className="rounded-xl border border-white/[0.08] bg-[#0D1424] p-5"
-          >
-            <div className="mb-5 flex items-center justify-between">
-              <p className="text-xs text-slate-400">{stat.label}</p>
-              <span className="text-lg text-blue-400">{stat.icon}</span>
+      <section className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,0.8fr)]">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0C1322] p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-white">Get started</p>
+              <p className="mt-1 text-[11px] text-slate-500">{loaded ? `${completed} of 5 completed` : "Loading setup progress..."}</p>
             </div>
-
-            <p className="text-3xl font-bold tabular-nums">
-              {stat.value}
-            </p>
-
-            <p className="mt-2 text-[10px] text-slate-500">
-              No activity recorded yet
-            </p>
+            <div className="text-xl font-semibold tabular-nums text-slate-200">{completed}<span className="text-sm text-slate-600">/5</span></div>
           </div>
-        ))}
-      </div>
+          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-neutral-500 transition-all" style={{ width: `${completed / 5 * 100}%` }} /></div>
+          <div className="mt-5 divide-y divide-white/[0.06]">
+            {steps.map((step) => {
+              const checked = done.includes(step.id);
+              return (
+                <div key={step.id} className="flex items-center gap-3 py-4">
+                  <button type="button" aria-label={`${checked ? "Mark incomplete" : "Mark complete"}: ${step.title}`} onClick={() => toggle(step.id)} className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[11px] ${checked ? "border-emerald-500 bg-emerald-500/15 text-emerald-300" : "border-white/15 text-slate-600 hover:border-neutral-400"}`}>{checked ? "✓" : ""}</button>
+                  <div className="min-w-0 flex-1">
+                    <p className={`text-xs font-medium ${checked ? "text-slate-500 line-through" : "text-slate-200"}`}>{step.title}</p>
+                    <p className="mt-1 text-[10px] leading-5 text-slate-500">{step.detail}</p>
+                  </div>
+                  <Link href={step.href} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-semibold text-slate-300 hover:border-neutral-500/40 hover:text-white">{step.action}</Link>
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
-      {/* Copilot and development status */}
-      <div className="mb-8 grid gap-5 xl:grid-cols-[1.5fr_1fr]">
-        <div className="relative overflow-hidden rounded-2xl border border-blue-500/20 bg-gradient-to-br from-[#102653] via-[#0D1932] to-[#0D1424] p-7 md:p-9">
-          <div className="relative z-10 max-w-xl">
-            <span className="rounded-full border border-blue-400/30 bg-blue-400/10 px-3 py-1 text-[10px] font-semibold tracking-wider text-blue-300">
-              AI SECURITY COPILOT
-            </span>
-
-            <h3 className="mt-5 text-2xl font-bold md:text-3xl">
-              Your investigations.
-              <br />
-              Your intelligence.
-            </h3>
-
-            <p className="mt-3 max-w-md text-sm leading-6 text-slate-300">
-              An AI assistant designed to help explain security findings,
-              interpret investigation results and support your research.
-            </p>
-
-            <div className="mt-6 inline-flex rounded-lg border border-blue-400/20 bg-blue-500/15 px-4 py-2.5 text-xs font-semibold text-blue-200">
-              COPILOT · COMING IN DEVELOPMENT
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0C1322] p-5">
+            <p className="text-sm font-semibold">Workspace status</p>
+            <p className="mt-2 text-[11px] leading-5 text-slate-500">Your local workspace is ready. Connect external providers only through configured, secure server-side integrations.</p>
+            <div className="mt-5 flex items-center justify-between border-t border-white/[0.06] pt-4"><span className="text-[11px] text-slate-400">Environment</span><span className="text-[10px] text-emerald-400">Local workspace</span></div>
+          </div>
+          <div className="rounded-2xl border border-neutral-500/15 bg-neutral-500/[0.045] p-5">
+            <p className="text-sm font-semibold">Continue your work</p>
+            <div className="mt-4 space-y-2">
+              <Link href="/dashboard" className="flex items-center justify-between rounded-lg bg-white/[0.035] px-3 py-3 text-[11px] text-slate-300 hover:bg-white/[0.07]">Open security dashboard <span>→</span></Link>
+              <Link href="/pentests" className="flex items-center justify-between rounded-lg bg-white/[0.035] px-3 py-3 text-[11px] text-slate-300 hover:bg-white/[0.07]">Open Pentests <span>→</span></Link>
+              <Link href="/ctf-arena" className="flex items-center justify-between rounded-lg bg-white/[0.035] px-3 py-3 text-[11px] text-slate-300 hover:bg-white/[0.07]">Practice in CTF Arena <span>→</span></Link>
             </div>
           </div>
-
-          <div className="pointer-events-none absolute -right-10 -top-16 h-64 w-64 rounded-full border border-blue-400/10" />
-          <div className="pointer-events-none absolute -right-1 -top-7 h-48 w-48 rounded-full border border-blue-400/10" />
         </div>
+      </section>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0D1424] p-6">
-          <p className="text-xs font-semibold tracking-wider text-slate-400">
-            DEVELOPMENT STATUS
-          </p>
-
-          <h3 className="mt-4 text-xl font-bold">
-            Building the foundation
-          </h3>
-
-          <p className="mt-2 text-sm leading-6 text-slate-400">
-            PROBEFORGE is currently in its initial development stage.
-          </p>
-
-          <div className="mt-6 space-y-4">
-            {[
-              ["Frontend foundation", "In progress"],
-              ["Backend services", "Pending"],
-              ["Database integration", "Pending"],
-            ].map(([name, status]) => (
-              <div
-                key={name}
-                className="flex items-center justify-between gap-3"
-              >
-                <span className="text-xs text-slate-300">{name}</span>
-                <span className="text-[10px] text-blue-400">{status}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Recent activity */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#0D1424] p-6">
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <h3 className="font-semibold">Recent Activity</h3>
-            <p className="mt-1 text-xs text-slate-500">
-              Updates from your workspace
-            </p>
-          </div>
-
-          <span className="text-xs text-slate-500">Latest</span>
-        </div>
-
-        <div className="divide-y divide-white/[0.06]">
-          {activities.map((activity) => (
-            <div
-              key={activity.title}
-              className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
-            >
-              <div>
-                <p className="text-sm font-medium">{activity.title}</p>
-                <p className="mt-1 text-xs text-slate-400">
-                  {activity.description}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-4">
-                <span className="rounded-md border border-white/[0.08] px-2 py-1 text-[9px] tracking-wider text-slate-400">
-                  {activity.type}
-                </span>
-
-                <span className="text-[10px] text-slate-500">
-                  {activity.time}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <footer className="mt-10 flex flex-col justify-between gap-2 border-t border-white/[0.07] pt-5 text-[10px] text-slate-500 sm:flex-row">
-        <p>PROBEFORGE © 2026</p>
-        <p>Investigate. Test. Validate. Document.</p>
-      </footer>
+      <footer className="flex flex-col justify-between gap-2 border-t border-white/[0.06] pt-4 text-[9px] text-slate-600 sm:flex-row"><span>PFORGE SECURITY WORKSPACE</span><span>Local workspace records are not independently verified.</span></footer>
     </div>
   );
 }

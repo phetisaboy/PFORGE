@@ -207,16 +207,16 @@ export default function CtfArenaPage() {
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-7">
-      <header className="relative overflow-hidden rounded-3xl border border-blue-400/15 bg-[#0B1428] p-7 md:p-9">
+      <header className="relative overflow-hidden rounded-3xl border border-neutral-400/15 bg-[#0B1428] p-7 md:p-9">
         <div
           className="absolute inset-0 opacity-20"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 80% 20%, #2563eb 0, transparent 35%), radial-gradient(circle at 15% 90%, #7c3aed 0, transparent 30%)",
+              "radial-gradient(circle at 80% 20%, #737373 0, transparent 35%), radial-gradient(circle at 15% 90%, #7c3aed 0, transparent 30%)",
           }}
         />
         <div className="relative">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-300">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-neutral-300">
             PROBEFORGE / PRACTICE ENVIRONMENT
           </p>
           <div className="mt-3 flex flex-wrap items-end justify-between gap-5">
@@ -226,8 +226,8 @@ export default function CtfArenaPage() {
                 Build practical security skills through structured challenges, progressive hints and timed exercises.
               </p>
             </div>
-            <div className="rounded-xl border border-blue-400/20 bg-blue-500/10 px-4 py-3">
-              <p className="text-[10px] uppercase tracking-wider text-blue-200">Active challenge set</p>
+            <div className="rounded-xl border border-neutral-400/20 bg-neutral-500/10 px-4 py-3">
+              <p className="text-[10px] uppercase tracking-wider text-neutral-200">Active challenge set</p>
               <p className="mt-1 text-xl font-bold text-white">Set {saved.batch}</p>
             </div>
           </div>
@@ -236,7 +236,7 @@ export default function CtfArenaPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          ["Available", availableCount, "text-blue-300"],
+          ["Available", availableCount, "text-neutral-300"],
           ["In Progress", inProgressCount, "text-amber-300"],
           ["Completed", completedCount, "text-emerald-300"],
           ["XP Earned", score, "text-violet-300"],
@@ -255,7 +255,7 @@ export default function CtfArenaPage() {
             onClick={() => setMainTab(tab)}
             className={`rounded-xl px-5 py-3 text-sm font-semibold transition ${
               mainTab === tab
-                ? "bg-blue-600 text-white"
+                ? "bg-neutral-600 text-white"
                 : "border border-white/10 bg-[#10182A] text-slate-400 hover:text-white"
             }`}
           >
@@ -278,7 +278,7 @@ export default function CtfArenaPage() {
                   onClick={() => setCategory(item)}
                   className={`rounded-xl border px-4 py-2.5 text-xs font-semibold transition ${
                     category === item
-                      ? "border-blue-400/50 bg-blue-500/15 text-blue-200"
+                      ? "border-neutral-400/50 bg-neutral-500/15 text-neutral-200"
                       : "border-white/10 bg-[#10182A] text-slate-400 hover:border-white/20 hover:text-white"
                   }`}
                 >
@@ -324,7 +324,7 @@ export default function CtfArenaPage() {
                       onClick={() => setStatusTab(tab)}
                       className={`rounded-lg px-3 py-2 text-xs font-semibold ${
                         statusTab === tab
-                          ? "bg-blue-600 text-white"
+                          ? "bg-neutral-600 text-white"
                           : "border border-white/10 bg-[#10182A] text-slate-400"
                       }`}
                     >
@@ -352,7 +352,7 @@ export default function CtfArenaPage() {
                         onClick={() => selectChallenge(item)}
                         className={`group overflow-hidden rounded-2xl border text-left transition ${
                           false
-                            ? "border-blue-400/60 ring-1 ring-blue-400/20"
+                            ? "border-neutral-400/60 ring-1 ring-neutral-400/20"
                             : "border-white/10 hover:border-white/25"
                         } bg-[#10182A]`}
                       >
@@ -366,7 +366,7 @@ export default function CtfArenaPage() {
                           <span className="absolute left-4 top-4 rounded-lg border border-white/15 bg-black/40 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur">
                             {item.category}
                           </span>
-                          <span className="absolute bottom-4 left-4 text-xs font-semibold text-blue-200">
+                          <span className="absolute bottom-4 left-4 text-xs font-semibold text-neutral-200">
                             {item.difficulty}
                           </span>
                           <span className="absolute bottom-4 right-4 text-xs font-bold text-white">
@@ -397,7 +397,7 @@ export default function CtfArenaPage() {
 
             <aside className="space-y-4"><div className="rounded-2xl border border-white/10 bg-[#10182A] p-5">
                 <h3 className="text-sm font-semibold text-white">Next scheduled refresh</h3>
-                <p className="mt-2 font-mono text-xl font-bold text-blue-300">
+                <p className="mt-2 font-mono text-xl font-bold text-neutral-300">
                   {formatTime(Math.floor(nextRefresh / 1000))}
                 </p>
                 <p className="mt-2 text-[10px] leading-5 text-slate-500">
@@ -409,8 +409,8 @@ export default function CtfArenaPage() {
         </>
       ) : (
         <section className="space-y-5">
-          <div className="rounded-2xl border border-blue-400/15 bg-[#10182A] p-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-300">Competition rankings</p>
+          <div className="rounded-2xl border border-neutral-400/15 bg-[#10182A] p-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-300">Competition rankings</p>
             <h2 className="mt-2 text-2xl font-bold text-white">CTF Leaderboard</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
               Track challenge points across daily, weekly, monthly, yearly and all-time competitions. The yearly board represents the current calendar year's competition.
@@ -424,7 +424,7 @@ export default function CtfArenaPage() {
                 onClick={() => setLeaderboardPeriod(period)}
                 className={`rounded-xl px-4 py-3 text-xs font-semibold ${
                   leaderboardPeriod === period
-                    ? "bg-blue-600 text-white"
+                    ? "bg-neutral-600 text-white"
                     : "border border-white/10 bg-[#10182A] text-slate-400 hover:text-white"
                 }`}
               >
@@ -459,7 +459,7 @@ export default function CtfArenaPage() {
                   #{index + 1}
                 </span>
                 <span className="text-sm font-medium text-white">{player.name}</span>
-                <span className="text-right font-mono text-sm font-semibold text-blue-300">
+                <span className="text-right font-mono text-sm font-semibold text-neutral-300">
                   {player[periodKey].toLocaleString()} XP
                 </span>
               </div>

@@ -98,7 +98,7 @@ function CtfChallengeContent() {
     return (
       <main className="min-h-screen bg-[#080D1B] px-6 py-16 text-white">
         <div className="mx-auto max-w-2xl rounded-2xl border border-white/10 bg-[#10182A] p-8">
-          <p className="text-xs font-semibold uppercase tracking-widest text-blue-300">
+          <p className="text-xs font-semibold uppercase tracking-widest text-neutral-300">
             CTF Arena
           </p>
           <h1 className="mt-3 text-2xl font-bold">Challenge not found</h1>
@@ -107,7 +107,7 @@ function CtfChallengeContent() {
           </p>
           <button
             onClick={() => router.push("/ctf-arena")}
-            className="mt-6 rounded-xl bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950"
+            className="mt-6 rounded-xl bg-neutral-400 px-5 py-3 text-sm font-semibold text-slate-950"
           >
             Back to CTF Arena
           </button>
@@ -188,7 +188,7 @@ function CtfChallengeContent() {
       <div className="mx-auto max-w-5xl space-y-6">
         <button
           onClick={() => router.push("/ctf-arena")}
-          className="text-sm text-cyan-300 transition hover:text-white"
+          className="text-sm text-neutral-300 transition hover:text-white"
         >
           ← Back to CTF Arena
         </button>
@@ -219,7 +219,7 @@ function CtfChallengeContent() {
           <div className="grid gap-4 p-6 sm:grid-cols-3">
             <div>
               <p className="text-xs text-slate-500">Challenge value</p>
-              <p className="mt-1 font-semibold text-cyan-300">{challenge!.points} XP</p>
+              <p className="mt-1 font-semibold text-neutral-300">{challenge!.points} XP</p>
             </div>
             <div>
               <p className="text-xs text-slate-500">Time limit</p>
@@ -244,16 +244,16 @@ function CtfChallengeContent() {
                 {challenge!.description}
               </p>
 
-              <h3 className="mt-6 text-sm font-semibold text-cyan-300">Scenario</h3>
+              <h3 className="mt-6 text-sm font-semibold text-neutral-300">Scenario</h3>
               <p className="mt-3 text-sm leading-7 text-slate-400">
                 {challenge!.scenario}
               </p>
 
-              <h3 className="mt-6 text-sm font-semibold text-cyan-300">Learning objectives</h3>
+              <h3 className="mt-6 text-sm font-semibold text-neutral-300">Learning objectives</h3>
               <ul className="mt-3 space-y-3">
                 {challenge!.objectives.map((objective, index) => (
                   <li key={index} className="flex gap-3 text-sm leading-6 text-slate-300">
-                    <span className="text-cyan-300">{index + 1}.</span>
+                    <span className="text-neutral-300">{index + 1}.</span>
                     {objective}
                   </li>
                 ))}
@@ -270,8 +270,8 @@ function CtfChallengeContent() {
 
               <div className="mt-4 space-y-3">
                 {challenge!.hints.slice(0, revealedHints).map((hint, index) => (
-                  <div key={index} className="rounded-xl border border-cyan-300/10 bg-cyan-300/5 p-4 text-sm leading-6 text-slate-300">
-                    <span className="mr-2 font-semibold text-cyan-300">
+                  <div key={index} className="rounded-xl border border-neutral-300/10 bg-neutral-300/5 p-4 text-sm leading-6 text-slate-300">
+                    <span className="mr-2 font-semibold text-neutral-300">
                       Hint {index + 1}
                     </span>
                     {hint}
@@ -282,7 +282,7 @@ function CtfChallengeContent() {
               <button
                 onClick={revealHint}
                 disabled={!isStarted || isCompleted || revealedHints >= challenge!.hints.length}
-                className="mt-5 rounded-xl border border-cyan-300/30 px-4 py-2.5 text-sm font-semibold text-cyan-200 transition hover:bg-cyan-300/10 disabled:cursor-not-allowed disabled:opacity-40"
+                className="mt-5 rounded-xl border border-neutral-300/30 px-4 py-2.5 text-sm font-semibold text-neutral-200 transition hover:bg-neutral-300/10 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {revealedHints >= challenge!.hints.length ? "All hints revealed" : "Reveal next hint"}
               </button>
@@ -304,19 +304,19 @@ function CtfChallengeContent() {
                   placeholder="PF{YOUR_ANSWER}"
                   disabled={!isStarted || isCompleted}
                   autoComplete="off"
-                  className="w-full rounded-xl border border-white/10 bg-[#080D1B] px-4 py-3 text-sm text-white outline-none transition focus:border-cyan-300/50 disabled:opacity-50"
+                  className="w-full rounded-xl border border-white/10 bg-[#080D1B] px-4 py-3 text-sm text-white outline-none transition focus:border-neutral-300/50 disabled:opacity-50"
                 />
                 <button
                   type="submit"
                   disabled={!isStarted || isCompleted || !flagInput.trim()}
-                  className="rounded-xl bg-cyan-400 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="rounded-xl bg-neutral-400 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-neutral-300 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Submit flag
                 </button>
               </form>
 
               {feedback && (
-                <p className="mt-4 text-sm leading-6 text-cyan-200" role="status">
+                <p className="mt-4 text-sm leading-6 text-neutral-200" role="status">
                   {feedback}
                 </p>
               )}
@@ -326,7 +326,7 @@ function CtfChallengeContent() {
           <aside className="space-y-4">
             <section className="rounded-2xl border border-white/10 bg-[#10182A] p-5">
               <h2 className="text-sm font-semibold">Challenge timer</h2>
-              <p className="mt-3 font-mono text-3xl font-bold text-cyan-300">
+              <p className="mt-3 font-mono text-3xl font-bold text-neutral-300">
                 {isStarted ? formatTime(remainingSeconds) : formatTime(challenge!.minutes * 60)}
               </p>
               <p className="mt-2 text-xs text-slate-500">
@@ -340,7 +340,7 @@ function CtfChallengeContent() {
               {!isStarted && !isCompleted && (
                 <button
                   onClick={startChallenge}
-                  className="mt-5 w-full rounded-xl bg-cyan-400 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-cyan-300"
+                  className="mt-5 w-full rounded-xl bg-neutral-400 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-neutral-300"
                 >
                   Start Challenge
                 </button>
@@ -389,7 +389,7 @@ export default function CtfChallengePage() {
       fallback={
         <main className="min-h-screen bg-[#080D1B] px-6 py-16 text-white">
           <div className="mx-auto max-w-2xl rounded-2xl border border-white/10 bg-[#10182A] p-8">
-            <p className="text-xs font-semibold uppercase tracking-widest text-blue-300">
+            <p className="text-xs font-semibold uppercase tracking-widest text-neutral-300">
               CTF Arena
             </p>
             <h1 className="mt-3 text-2xl font-bold">Loading challenge...</h1>
