@@ -2,6 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 const PROTECTED_PATHS = [
+  "/account",
+  "/update-password",
   "/dashboard",
   "/ctf-arena",
   "/modules",
