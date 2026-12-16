@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { updateProfile } from "@/app/auth/actions";
 import { createClient } from "@/lib/supabase/server";
 
+export const dynamic = "force-dynamic";
+
 type AccountPageProps = {
   searchParams: Promise<{
     saved?: string;
