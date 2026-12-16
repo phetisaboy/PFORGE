@@ -1,17 +1,20 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getVerifiedUser } from "@/lib/supabase/server";
 
-function safeNextPath(value: FormDataEntryValue | null) {
-  const path = typeof value === "string" ? value : "/";
-  return path.startsWith("/") && !path.startsWith("//") && !path.includes("\\") ? path : "/";
+function siteUrl(path: string) {
+  const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  return new URL(path, base).toString();
 }
 
 export async function signIn(formData: FormData) {
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
-  const next = safeNextPath(formData.get("next"));
+  const nextValue = formData.get("next");
+  const next = typeof nextValue === "string" && nextValue.startsWith("/") && !nextValue.startsWith("//") && !nextValue.includes("\\")
+    ? nextValue
+    : "/";
 
   if (!email || !password) redirect("/login?error=missing-fields");
 
@@ -36,12 +39,63 @@ export async function signUp(formData: FormData) {
     email,
     password,
     options: {
-      emailRedirectTo: new URL("/auth/callback", process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").toString(),
+      emailRedirectTo: siteUrl("/auth/callback"),
     },
   });
 
   if (error) redirect("/signup?error=signup-failed");
   redirect("/signup?success=check-email");
+}
+
+export async function requestPasswordReset(formData: FormData) {
+  const email = String(formData.get("email") || "").trim();
+  if (!email) redirect("/forgot-password?error=missing-email");
+
+  try {
+    const supabase = await createClient();
+    await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: siteUrl("/auth/callback?next=/update-password"),
+    });
+  } catch {
+    // Keep the response generic to avoid exposing account existence or provider details.
+  }
+
+  redirect("/forgot-password?sent=1");
+}
+
+export async function updatePassword(formData: FormData) {
+  const password = String(formData.get("password") || "");
+  const confirmation = String(formData.get("confirmPassword") || "");
+
+  if (password.length < 12 || password !== confirmation) {
+    redirect("/update-password?error=check-password");
+  }
+
+  const verifiedUser = await getVerifiedUser();
+  if (!verifiedUser) redirect("/login?error=confirmation-failed");
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) redirect("/update-password?error=update-failed");
+
+  redirect("/account?password-updated=1");
+}
+
+export async function updateProfile(formData: FormData) {
+  const verifiedUser = await getVerifiedUser();
+  if (!verifiedUser) redirect("/login");
+
+  const displayName = String(formData.get("displayName") || "").trim();
+  if (displayName.length > 80) redirect("/account?error=invalid-name");
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ display_name: displayName || null, updated_at: new Date().toISOString() })
+    .eq("id", verifiedUser.id);
+
+  if (error) redirect("/account?error=profile-save-failed");
+  redirect("/account?saved=1");
 }
 
 export async function signOut() {
