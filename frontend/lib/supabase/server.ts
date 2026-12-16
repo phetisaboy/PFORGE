@@ -37,8 +37,13 @@ export async function getVerifiedUser() {
     return null;
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.getClaims();
-  if (error || !data?.claims?.sub) return null;
-  return { id: data.claims.sub, claims: data.claims };
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.getClaims();
+    if (error || !data?.claims?.sub) return null;
+    return { id: data.claims.sub, claims: data.claims };
+  } catch {
+    // Authentication checks fail closed when configuration or session access fails.
+    return null;
+  }
 }
