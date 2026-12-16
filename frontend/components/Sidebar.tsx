@@ -15,6 +15,7 @@ const groups = [
   {
     label: "Security Testing",
     items: [
+      { name: "AI Workspace", href: "/workspace", icon: "sparkles", shortcut: "G W" },
       { name: "Pentests", href: "/pentests", icon: "shield-check", shortcut: "G P" },
       { name: "Issues", href: "/modules?view=issues", icon: "bug", shortcut: "G I" },
       { name: "PR Reviews", href: "/modules?view=pr-reviews", icon: "git-pull-request", shortcut: "G R" }
@@ -51,6 +52,7 @@ const iconPaths: Record<string, string[]> = {
   house: ["M3 10.5 12 3l9 7.5", "M5 9v11h14V9", "M9 20v-6h6v6"],
   "layout-dashboard": ["M3 3h8v8H3z", "M13 3h8v5h-8z", "M13 10h8v11h-8z", "M3 13h8v8H3z"],
   "shield-check": ["M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z", "m9 12 2 2 4-4"],
+  sparkles: ["m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z", "m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14z"],
   bug: ["M8 8h8v10a4 4 0 0 1-8 0z", "M12 8V5", "M9 5l3 3 3-3", "M4 13h4", "M16 13h4", "M4 18h4", "M16 18h4", "m5 7 3 2", "m19 7-3 2"],
   "git-pull-request": ["M6 3v12", "M18 9v12", "M6 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", "M18 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", "M6 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z", "M18 9a6 6 0 0 0-6-6h-2", "m13 1-3 2 3 2"],
   package: ["m12 3 9 5-9 5-9-5 9-5z", "M3 8v9l9 5 9-5V8", "M12 13v9", "m7.5 5.5 9 5"],
