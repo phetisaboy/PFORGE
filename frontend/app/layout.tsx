@@ -16,11 +16,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "PROBEFORGE | AI Security Copilot",
-    template: "%s | PROBEFORGE",
+    default: "PFORGE | Security Workspace",
+    template: "%s | PFORGE",
   },
   description:
-    "An AI-powered security workstation for authorized security assessments, CTF challenges, and security investigations.",
+    "PFORGE security workspace for assessment management, security findings, attack surface organization and CTF learning.",
 };
 
 export default function RootLayout({
@@ -29,16 +29,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col bg-[#080D1B] text-white">
-        <Suspense
-          fallback={
-            <div className="min-h-screen bg-[#080D1B]" />
-          }
-        >
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col bg-[#080808] text-white">
+        <Suspense fallback={<div className="min-h-screen bg-[#080808]" />}>
           <AppLayout>{children}</AppLayout>
         </Suspense>
       </body>

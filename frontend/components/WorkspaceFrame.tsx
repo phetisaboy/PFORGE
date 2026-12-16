@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode
+} from "react";
+import { usePathname } from "next/navigation";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import { useWorkspacePreferences } from "./WorkspacePreferencesProvider";
@@ -13,6 +20,8 @@ export default function WorkspaceFrame({
   const { preferences, loaded } = useWorkspacePreferences();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
 
   const compact = loaded && preferences.compactLayout;
 
@@ -36,9 +45,17 @@ export default function WorkspaceFrame({
     };
   }, [mobileMenuOpen]);
 
+  useEffect(() => {
+    if (workspaceRef.current) {
+      workspaceRef.current.scrollTop = 0;
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [pathname]);
+
   return (
     <div
-      className="min-h-screen overflow-x-clip bg-[#050816] text-white"
+      id="pforge-workspace-shell"
+      className="flex h-dvh w-full overflow-hidden bg-[#080808] text-white"
       data-copilot-enabled={preferences.copilotEnabled}
       data-notifications-enabled={preferences.notifications}
     >
@@ -47,7 +64,7 @@ export default function WorkspaceFrame({
           type="button"
           aria-label="Close navigation menu"
           onClick={closeMobileMenu}
-          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm xl:hidden"
         />
       )}
 
@@ -56,11 +73,17 @@ export default function WorkspaceFrame({
         onClose={closeMobileMenu}
       />
 
-      <div className="min-h-screen w-full lg:ml-64 lg:w-[calc(100%-16rem)]">
-        <Topbar onMenuClick={() => setMobileMenuOpen(true)} menuOpen={mobileMenuOpen} />
+      <div
+        ref={workspaceRef}
+        className="relative flex h-dvh min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain"
+      >
+        <Topbar
+          onMenuClick={() => setMobileMenuOpen(true)}
+          menuOpen={mobileMenuOpen}
+        />
 
         <main
-          className={`min-h-[calc(100vh-72px)] min-w-0 transition-all ${
+          className={`min-h-[calc(100dvh-72px)] min-w-0 flex-1 ${
             compact ? "p-3 sm:p-5" : "p-4 sm:p-5 md:p-8"
           }`}
         >

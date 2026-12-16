@@ -29,7 +29,7 @@ function PreferenceRow({
         aria-label={title}
         onClick={() => onChange(!checked)}
         className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-          checked ? "bg-blue-600" : "bg-slate-700"
+          checked ? "bg-neutral-600" : "bg-slate-700"
         }`}
       >
         <span
@@ -92,7 +92,7 @@ export default function SettingsPage() {
   return (
     <main className="mx-auto max-w-5xl space-y-7">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-400">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-400">
           Workspace configuration
         </p>
         <h1 className="mt-2 text-3xl font-bold text-white">Settings</h1>
@@ -177,7 +177,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={handleReset}
-            className="rounded-lg border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 transition hover:border-blue-500/50 hover:text-white"
+            className="rounded-lg border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 transition hover:border-neutral-500/50 hover:text-white"
           >
             Reset to defaults
           </button>
@@ -192,8 +192,8 @@ export default function SettingsPage() {
           The Bug Bounty Research assistant uses its server-side configuration.
         </p>
 
-        <div className="mt-4 rounded-xl border border-blue-500/20 bg-blue-500/[0.06] p-4">
-          <p className="text-xs font-semibold text-blue-300">
+        <div className="mt-4 rounded-xl border border-neutral-500/20 bg-neutral-500/[0.06] p-4">
+          <p className="text-xs font-semibold text-neutral-300">
             Credential security
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-400">
