@@ -20,11 +20,9 @@ This updates `package.json` and `package-lock.json` together.
 4. Fill in `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NEXT_PUBLIC_SITE_URL`.
 5. Never expose a secret/service_role key in browser code or commit it.
 
-## 3. Apply the database migration
+## 3. Apply the database migrations
 
-Open the SQL Editor in the new PFORGE Supabase project and run:
-
-Run these migrations in order in the SQL Editor:
+Open the SQL Editor in the new PFORGE Supabase project and run these migrations in order:
 
 1. `supabase/migrations/202612160001_initial_workspace.sql`
 2. `supabase/migrations/202612160002_harden_workspace_privileges.sql`
@@ -41,7 +39,19 @@ In Authentication -> URL Configuration:
 
 Enable email confirmation. Do not disable it for production.
 
-## 5. Verify locally
+## 5. Workspace API foundation
+
+The authenticated API currently exposes:
+
+- `GET /api/workspaces` — lists workspaces visible to the signed-in user through RLS.
+- `GET /api/engagements?workspaceId=<uuid>` — lists up to 100 records in a workspace.
+- `POST /api/engagements` — creates a record in a workspace where the user has an editor role.
+- `PATCH /api/engagements` — updates an accessible record.
+- `DELETE /api/engagements?id=<uuid>` — deletes a record where the user is an owner or admin.
+
+These endpoints use the signed-in user's Supabase session and database RLS; they do not use a service-role key. Existing screens still use browser-local records in places, so the frontend migration to these endpoints and live multi-user isolation tests remain outstanding.
+
+## 6. Verify locally
 
 ```powershell
 npm.cmd run lint
