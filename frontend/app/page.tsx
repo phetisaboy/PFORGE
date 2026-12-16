@@ -65,7 +65,7 @@ export default function Home() {
             return <div className="pforge-setup-row" key={step.id}>
               <span className="pforge-setup-icon" aria-hidden="true">{step.icon}</span>
               <div className="pforge-setup-copy"><strong className={checked ? "is-complete" : ""}>{step.title}</strong><p>{step.detail}</p></div>
-              <button type="button" className="pforge-step-check" onClick={() => toggle(step.id)} aria-label={checked ? `Mark ${step.title} incomplete` : `Mark ${step.title} complete`}>{checked ? "✓" : "○"}</button>
+              <button type="button" className="pforge-step-check" onClick={() => toggle(step.id)} aria-label={checked ? `Mark ${step.title} incomplete` : `Mark ${step.title} complete`}>{checked ? "✓" : "＋"}</button>
               <Link href={step.href}>{step.action} <span>→</span></Link>
             </div>;
           })}
