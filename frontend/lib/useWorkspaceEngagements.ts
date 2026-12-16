@@ -109,10 +109,18 @@ export function useWorkspaceEngagements() {
     return () => { cancelled = true; };
   }, [mode, workspaceId]);
 
+  function selectWorkspace(nextWorkspaceId: string) {
+    if (nextWorkspaceId === workspaceId) return;
+    setLoaded(false);
+    setEngagements([]);
+    setError("");
+    setWorkspaceId(nextWorkspaceId);
+  }
+
   return {
     workspaces,
     workspaceId,
-    setWorkspaceId,
+    setWorkspaceId: selectWorkspace,
     engagements,
     mode,
     loaded,
