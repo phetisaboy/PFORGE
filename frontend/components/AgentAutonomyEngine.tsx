@@ -124,6 +124,7 @@ export default function AgentAutonomyEngine({ engagement }: Props) {
   const [notice, setNotice] = useState("");
   const [activeView, setActiveView] = useState<"overview" | "tasks" | "review" | "report">("overview");
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Restore the selected engagement's browser-local agent state. */
   useEffect(() => {
     setLoaded(false);
     try {
@@ -156,7 +157,9 @@ export default function AgentAutonomyEngine({ engagement }: Props) {
     }
     setLoaded(true);
   }, [storageKey]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Report a browser-local persistence failure to the user. */
   useEffect(() => {
     if (!loaded) return;
     try {
@@ -165,6 +168,7 @@ export default function AgentAutonomyEngine({ engagement }: Props) {
       setError("The browser could not save this agent workspace.");
     }
   }, [saved, storageKey, loaded]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const name = asText(record.name, "Untitled engagement");
   const organization = asText(record.organization || record.programmeName, "Organization not provided");
