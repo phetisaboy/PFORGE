@@ -167,7 +167,7 @@ function CtfChallengeContent() {
       return;
     }
 
-    const completedAt = Date.now();
+    const completedAt = now;
 
     setSolved((current) =>
       current.includes(challenge!.id)
