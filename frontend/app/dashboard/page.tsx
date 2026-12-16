@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useWorkspaceEngagements } from "@/lib/useWorkspaceEngagements";
 
 type Finding = {
   id?: string;
@@ -28,8 +29,6 @@ type Engagement = {
   completedStages?: string[];
   simulatedTasks?: string[];
 };
-
-const STORAGE_KEY = "probeforge-ai-pentest-agent-v1";
 
 const news = [
   {
@@ -77,26 +76,6 @@ function dateLabel(value?: string) {
   return parsed.toLocaleString();
 }
 
-function readEngagements(): Engagement[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-
-    if (Array.isArray(parsed)) return parsed as Engagement[];
-
-    if (parsed && typeof parsed === "object") {
-      const record = parsed as Record<string, unknown>;
-      for (const key of ["engagements", "items", "records", "data"]) {
-        if (Array.isArray(record[key])) return record[key] as Engagement[];
-      }
-    }
-  } catch {
-    return [];
-  }
-  return [];
-}
-
 function Panel({
   children,
   className = "",
@@ -130,25 +109,28 @@ function SectionHeading({
 }
 
 export default function DashboardPage() {
-  const [engagements, setEngagements] = useState<Engagement[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const {
+    workspaces,
+    workspaceId,
+    setWorkspaceId,
+    engagements: workspaceRecords,
+    mode,
+    loaded,
+    error,
+  } = useWorkspaceEngagements();
+  const engagements = useMemo(() => workspaceRecords.map((record) => ({
+    ...(record.data || {}),
+    id: record.id,
+    name: record.name,
+    status: record.status,
+    createdAt: record.created_at,
+  } as Engagement)), [workspaceRecords]);
   const [period, setPeriod] = useState("30");
   const [now, setNow] = useState(0);
 
-  /* eslint-disable react-hooks/set-state-in-effect -- Load local dashboard records after browser hydration. */
+  /* eslint-disable react-hooks/set-state-in-effect -- Initialize dashboard date after browser hydration. */
   useEffect(() => {
     setNow(Date.now());
-    setEngagements(readEngagements());
-    setLoaded(true);
-
-    const refresh = () => setEngagements(readEngagements());
-    window.addEventListener("focus", refresh);
-    window.addEventListener("storage", refresh);
-
-    return () => {
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener("storage", refresh);
-    };
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
@@ -219,7 +201,7 @@ export default function DashboardPage() {
   }).length;
 
   const metrics = [
-    { label: "Engagements", value: engagements.length, note: "Locally recorded Agent workspaces" },
+    { label: "Engagements", value: engagements.length, note: mode === "cloud" ? "Records in the selected cloud workspace" : "Browser-local records; not cloud-synced" },
     { label: "Active workspaces", value: activeCount, note: "Currently marked Active" },
     { label: "Recorded findings", value: findings.length, note: "User-supplied observations" },
     { label: "Completed engagements", value: completedCount, note: "Marked complete in the workspace" },
@@ -240,10 +222,22 @@ export default function DashboardPage() {
             <p className="text-[10px] font-semibold tracking-[0.25em] text-neutral-300">PFORGE / SECURITY OVERVIEW</p>
             <h1 className="mt-2 text-2xl font-bold text-white md:text-3xl">Dashboard</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-              Your security workspace at a glance. Metrics are based on records currently available in this browser.
+              Your security workspace at a glance. Metrics reflect the selected workspace's saved assessment records.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {mode === "cloud" && workspaces.length > 1 && (
+              <label className="text-xs text-slate-300">
+                Workspace
+                <select
+                  value={workspaceId}
+                  onChange={(event) => setWorkspaceId(event.target.value)}
+                  className="ml-2 rounded-lg border border-white/10 bg-[#0b1729] px-3 py-2 text-xs text-white"
+                >
+                  {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+                </select>
+              </label>
+            )}
             <a href="/pentests" className="rounded-xl bg-neutral-400 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-neutral-300">
               Open Pentests
             </a>
@@ -254,6 +248,7 @@ export default function DashboardPage() {
         </div>
       </header>
 
+      {error && <p role="status" className="rounded-xl border border-amber-400/20 bg-amber-500/5 px-4 py-3 text-xs leading-5 text-amber-100/80">{error}</p>}
       <section>
         <SectionHeading
           eyebrow="01 / Security overview"
@@ -431,7 +426,7 @@ export default function DashboardPage() {
       </section>
 
       <footer className="border-t border-white/5 py-4 text-center text-[10px] leading-5 text-slate-600">
-        PFORGE Dashboard · Metrics reflect locally available records · Findings are not independently verified
+        PFORGE Dashboard · {mode === "cloud" ? "Workspace-scoped cloud records" : "Browser-local fallback records"} · Findings are not independently verified
       </footer>
     </div>
   );
