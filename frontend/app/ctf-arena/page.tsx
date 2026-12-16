@@ -60,6 +60,7 @@ export default function CtfArenaPage() {
   const [statusTab, setStatusTab] = useState<ChallengeStatus>("Available");
   const [leaderboardPeriod, setLeaderboardPeriod] = useState("Yearly");
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Restore browser-only CTF progress after hydration. */
   useEffect(() => {
     try {
       const oldProgress = localStorage.getItem(PROGRESS_KEY);
@@ -88,6 +89,7 @@ export default function CtfArenaPage() {
     }));
     setHydrated(true);
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (!hydrated) return;
