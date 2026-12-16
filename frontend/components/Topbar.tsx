@@ -7,6 +7,7 @@ const titles: Record<string, string> = {
   "/": "Home",
   "/dashboard": "Dashboard",
   "/pentests": "Pentests",
+  "/workspace": "AI Workspace",
   "/red-team": "AI Pentest Agent",
   "/ctf-arena": "CTF Arena",
   "/settings": "Settings"
@@ -66,6 +67,7 @@ export default function Topbar({
   const destinations = [
     { label: "Home", href: "/" },
     { label: "Dashboard", href: "/dashboard" },
+    { label: "AI Workspace", href: "/workspace" },
     { label: "Pentests", href: "/pentests" },
     { label: "Issues", href: "/modules?view=issues" },
     { label: "PR Reviews", href: "/modules?view=pr-reviews" },
