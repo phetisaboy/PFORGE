@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 
 const steps = [
   { id: "settings", title: "Review workspace settings", detail: "Configure your workspace preferences.", href: "/settings", action: "Review", icon: "⚙" },
@@ -12,6 +13,7 @@ const steps = [
 ];
 
 export default function Home() {
+  const router = useRouter();
   const [done, setDone] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [prompt, setPrompt] = useState("");
@@ -31,7 +33,7 @@ export default function Home() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = prompt.trim();
-    if (value) window.location.href = `/workspace?prompt=${encodeURIComponent(value)}`;
+    if (value) router.push(`/workspace?prompt=${encodeURIComponent(value)}`);
   }
   return (
     <div className="pforge-home mx-auto w-full max-w-[1080px]">
