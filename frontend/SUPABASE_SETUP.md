@@ -51,7 +51,9 @@ The authenticated API currently exposes:
 
 The Pentest Workspace now loads, creates, updates, and deletes engagement records through these endpoints. It also offers an explicit import action for older browser-local pentest records. Legacy imports carry a stable local identifier so retrying an interrupted import does not create duplicate cloud records. The browser backup is cleared only after all imports and a subsequent cloud reload succeed.
 
-These endpoints use the signed-in user's Supabase session and database RLS; they do not use a service-role key. Other application areas may still use browser-local storage. Live multi-user isolation tests remain outstanding.
+The Dashboard and AI Workspace now use a shared client hook to read the same workspace-scoped engagement records. Both views expose workspace selection when the account belongs to multiple workspaces and label browser-local fallback data as unsynced. Chat history and UI preferences remain browser-local and are not part of the engagement database migration.
+
+These endpoints use the signed-in user's Supabase session and database RLS; they do not use a service-role key. Live multi-user isolation tests remain outstanding.
 
 ## 6. Verify locally
 
