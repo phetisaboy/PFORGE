@@ -17,6 +17,7 @@ export default function Home() {
   const [done, setDone] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [prompt, setPrompt] = useState("");
+  /* eslint-disable react-hooks/set-state-in-effect -- Restore browser-only onboarding progress after hydration. */
   useEffect(() => {
     try {
       const value = JSON.parse(localStorage.getItem("pforge-home-onboarding-v1") || "[]");
@@ -24,6 +25,7 @@ export default function Home() {
     } catch { setDone([]); }
     finally { setLoaded(true); }
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
   const completed = useMemo(() => steps.filter((step) => done.includes(step.id)).length, [done]);
   function toggle(id: string) {
     const next = done.includes(id) ? done.filter((item) => item !== id) : [...done, id];
