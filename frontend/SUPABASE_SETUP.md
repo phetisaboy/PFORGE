@@ -35,7 +35,9 @@ They create profiles, workspaces, workspace memberships, a new-user trigger, bas
 In Authentication -> URL Configuration:
 - Set the Site URL to your local URL during development.
 - Add `http://localhost:3000/auth/callback` to Redirect URLs.
-- Add the production callback URL after deployment.
+- Add `http://localhost:3000/auth/callback?next=/update-password` for password recovery.
+- Add the equivalent production callback URLs after deployment.
+- Set `NEXT_PUBLIC_SITE_URL` to the exact local or deployed origin used to generate email links.
 
 Enable email confirmation. Do not disable it for production.
 
@@ -62,7 +64,7 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-Then test signup, email confirmation, sign-in, and sign-out using a test account.
+Then test signup, email confirmation, sign-in, sign-out, password recovery, password update, and profile display-name changes using a test account. The account page reads and updates only the signed-in user's `profiles` row through RLS; the email address remains managed by Supabase Auth.
 
 ## Important implementation boundary
 
