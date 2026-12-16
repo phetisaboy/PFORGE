@@ -25,6 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </label>
           <button className="w-full rounded-lg bg-neutral-300 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-white">Sign in</button>
         </form>
+        <p className="mt-4 text-sm"><Link className="text-neutral-300 underline" href="/forgot-password">Forgot your password?</Link></p>
         <p className="mt-5 text-sm text-slate-400">New to PFORGE? <Link className="text-white underline" href="/signup">Create an account</Link></p>
         <p className="mt-5 text-xs leading-5 text-slate-500">Use a unique password. Account security and workspace access will be enforced by the connected Supabase project and database policies.</p>
       </section>
