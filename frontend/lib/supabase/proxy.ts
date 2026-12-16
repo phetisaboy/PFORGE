@@ -38,25 +38,30 @@ export async function updateSession(request: NextRequest) {
     return protectedPath ? redirectToLogin(request, response) : response;
   }
 
-  const supabase = createServerClient(url, key, {
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
-        });
+  try {
+    const supabase = createServerClient(url, key, {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          response = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) => {
+            response.cookies.set(name, value, options);
+          });
+        },
       },
-    },
-  });
+    });
 
-  // Verify claims and refresh expiring cookies. Do not use getSession() here.
-  const { data, error } = await supabase.auth.getClaims();
+    // Verify claims and refresh expiring cookies. Do not use getSession() here.
+    const { data, error } = await supabase.auth.getClaims();
 
-  if (protectedPath && (error || !data?.claims?.sub)) {
-    return redirectToLogin(request, response);
+    if (protectedPath && (error || !data?.claims?.sub)) {
+      return redirectToLogin(request, response);
+    }
+
+    return response;
+  } catch {
+    // Protected routes fail closed if session verification cannot complete.
+    return protectedPath ? redirectToLogin(request, response) : response;
   }
-
-  return response;
 }
