@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { updateProfile } from "@/app/auth/actions";
 import { createClient } from "@/lib/supabase/server";
 
-export const dynamic = "force-dynamic";
 
 type AccountPageProps = {
   searchParams: Promise<{
@@ -14,6 +14,7 @@ type AccountPageProps = {
 };
 
 export default async function AccountPage({ searchParams }: AccountPageProps) {
+  await connection();
   const supabase = await createClient();
   const { data, error: claimsError } = await supabase.auth.getClaims();
   const claims = data?.claims;
