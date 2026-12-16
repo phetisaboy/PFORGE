@@ -1,6 +1,6 @@
 -- PFORGE initial identity and workspace schema.
 -- Apply in the NEW, dedicated PFORGE Supabase project.
--- All tenant-owned rows are scoped through workspace_members and RLS.
+-- Tenant-owned rows are scoped through workspace_members and RLS.
 
 create extension if not exists pgcrypto;
 
@@ -29,11 +29,29 @@ create table if not exists public.workspace_members (
 
 create index if not exists workspace_members_user_id_idx on public.workspace_members(user_id);
 
+-- SECURITY DEFINER helpers avoid recursive RLS in membership policies.
+create or replace function public.is_workspace_member(target_workspace_id uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.workspace_members wm
+    where wm.workspace_id = target_workspace_id and wm.user_id = (select auth.uid())
+  );
+$$;
+
+create or replace function public.has_workspace_role(target_workspace_id uuid, allowed_roles text[])
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.workspace_members wm
+    where wm.workspace_id = target_workspace_id
+      and wm.user_id = (select auth.uid())
+      and wm.role = any(allowed_roles)
+  );
+$$;
+
 create or replace function public.handle_new_user()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
+returns trigger language plpgsql security definer set search_path = ''
 as $$
 declare
   new_workspace_id uuid;
@@ -42,10 +60,7 @@ begin
   insert into public.profiles (id, display_name)
   values (new.id, nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''));
 
-  workspace_label := coalesce(
-    nullif(split_part(coalesce(new.email, 'My'), '@', 1), ''),
-    'My'
-  ) || '''s workspace';
+  workspace_label := coalesce(nullif(split_part(coalesce(new.email, 'My'), '@', 1), ''), 'My') || '''s workspace';
 
   insert into public.workspaces (name, created_by)
   values (left(workspace_label, 100), new.id)
@@ -59,64 +74,34 @@ end;
 $$;
 
 drop trigger if exists on_auth_user_created_pforge on auth.users;
-create trigger on_auth_user_created_pforge
-  after insert on auth.users
-  for each row execute procedure public.handle_new_user();
+create trigger on_auth_user_created_pforge after insert on auth.users
+for each row execute procedure public.handle_new_user();
 
 alter table public.profiles enable row level security;
 alter table public.workspaces enable row level security;
 alter table public.workspace_members enable row level security;
 
 create policy "Users can read their own profile"
-  on public.profiles for select
-  to authenticated
-  using (id = (select auth.uid()));
+on public.profiles for select to authenticated
+using (id = (select auth.uid()));
 
 create policy "Users can update their own profile"
-  on public.profiles for update
-  to authenticated
-  using (id = (select auth.uid()))
-  with check (id = (select auth.uid()));
+on public.profiles for update to authenticated
+using (id = (select auth.uid()))
+with check (id = (select auth.uid()));
 
 create policy "Members can read their workspaces"
-  on public.workspaces for select
-  to authenticated
-  using (
-    exists (
-      select 1 from public.workspace_members wm
-      where wm.workspace_id = id and wm.user_id = (select auth.uid())
-    )
-  );
+on public.workspaces for select to authenticated
+using (public.is_workspace_member(id));
 
 create policy "Owners and admins can update workspaces"
-  on public.workspaces for update
-  to authenticated
-  using (
-    exists (
-      select 1 from public.workspace_members wm
-      where wm.workspace_id = id
-        and wm.user_id = (select auth.uid())
-        and wm.role in ('owner', 'admin')
-    )
-  )
-  with check (
-    exists (
-      select 1 from public.workspace_members wm
-      where wm.workspace_id = id
-        and wm.user_id = (select auth.uid())
-        and wm.role in ('owner', 'admin')
-    )
-  );
+on public.workspaces for update to authenticated
+using (public.has_workspace_role(id, array['owner', 'admin']))
+with check (public.has_workspace_role(id, array['owner', 'admin']));
 
 create policy "Members can read workspace membership"
-  on public.workspace_members for select
-  to authenticated
-  using (
-    exists (
-      select 1 from public.workspace_members own
-      where own.workspace_id = workspace_id and own.user_id = (select auth.uid())
-    )
-  );
+on public.workspace_members for select to authenticated
+using (public.is_workspace_member(workspace_id));
 
--- Deliberately no client-side INSERT/UPDATE/DELETE policy for memberships.
--- Membership changes must be implemented through audited, server-validated workflows.
+-- No client INSERT/UPDATE/DELETE policy for memberships.
+-- Membership changes require audited, server-validated workflows.
