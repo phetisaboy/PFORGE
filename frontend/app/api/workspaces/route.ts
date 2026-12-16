@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient, getVerifiedUser } from "@/lib/supabase/server";
 
-export const dynamic = "force-dynamic";
 
 export async function GET() {
   const user = await getVerifiedUser();
