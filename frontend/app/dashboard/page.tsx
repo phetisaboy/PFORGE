@@ -222,7 +222,7 @@ export default function DashboardPage() {
             <p className="text-[10px] font-semibold tracking-[0.25em] text-neutral-300">PFORGE / SECURITY OVERVIEW</p>
             <h1 className="mt-2 text-2xl font-bold text-white md:text-3xl">Dashboard</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-              Your security workspace at a glance. Metrics reflect the selected workspace's saved assessment records.
+              Your security workspace at a glance. Metrics reflect the selected workspace&apos;s saved assessment records.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
