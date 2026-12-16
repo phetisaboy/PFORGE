@@ -134,6 +134,14 @@ export default function Topbar({
                   <p className="mt-1 text-[11px] text-slate-500">Manage your signed-in session</p>
                 </div>
                 <a
+                  href="/account"
+                  role="menuitem"
+                  onClick={() => setAccountOpen(false)}
+                  className="block rounded-lg px-3 py-2.5 text-xs text-slate-300 hover:bg-white/[0.06] hover:text-white"
+                >
+                  Profile & security
+                </a>
+                <a
                   href="/settings"
                   role="menuitem"
                   onClick={() => setAccountOpen(false)}
