@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { challenges } from "../../challenges";
@@ -198,10 +199,13 @@ function CtfChallengeContent() {
 
         <header className="overflow-hidden rounded-2xl border border-white/10 bg-[#10182A]">
           <div className="relative h-52 bg-slate-900">
-            <img
+            <Image
               src={challenge!.image}
               alt=""
-              className="h-full w-full object-cover opacity-50"
+              fill
+              unoptimized
+              sizes="(max-width: 768px) 100vw, 1024px"
+              className="object-cover opacity-50"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#10182A] to-transparent" />
             <div className="absolute bottom-5 left-6 right-6">
