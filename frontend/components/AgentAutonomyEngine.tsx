@@ -13,9 +13,9 @@ type Task = {
 
 type AgentReview = {
   executiveSummary?: string;
-  scopeReview?: string;
-  evidenceReview?: string;
-  findingReviews?: string;
+  scopeReview?: unknown;
+  evidenceReview?: unknown;
+  findingReviews?: unknown;
   nextActions?: Array<{
     title?: string;
     description?: string;
@@ -66,6 +66,12 @@ function getText(value: unknown): string {
   } catch {
     return String(value);
   }
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
 }
 
 function asText(value: unknown, fallback = ""): string {
@@ -228,39 +234,49 @@ export default function AgentAutonomyEngine({ engagement }: Props) {
         throw new Error(data.error || "The agent review could not be completed.");
       }
 
-      const resultRoot = (data.result || data) as Record<string, any>;
-      const reviewRoot = (resultRoot.review || resultRoot) as Record<string, any>;
+      const resultRoot = asRecord(data.result ?? data);
+      const reviewRoot = asRecord(resultRoot.review ?? resultRoot);
 
       const review: AgentReview = {
-        executiveSummary: reviewRoot.executiveSummary || reviewRoot.executive_summary || "",
-        scopeReview: reviewRoot.scopeReview || reviewRoot.scope_review || "",
-        evidenceReview: reviewRoot.evidenceReview || reviewRoot.evidence_review || "",
-        findingReviews: reviewRoot.findingReviews || reviewRoot.finding_reviews || "",
-        reportDraft: reviewRoot.reportDraft || reviewRoot.report_draft || "",
+        executiveSummary: asText(reviewRoot.executiveSummary ?? reviewRoot.executive_summary),
+        scopeReview: reviewRoot.scopeReview ?? reviewRoot.scope_review ?? "",
+        evidenceReview: reviewRoot.evidenceReview ?? reviewRoot.evidence_review ?? "",
+        findingReviews: reviewRoot.findingReviews ?? reviewRoot.finding_reviews ?? "",
+        reportDraft: asText(reviewRoot.reportDraft ?? reviewRoot.report_draft),
         nextActions: [],
       };
 
       const rawRecommendations =
-        reviewRoot.nextActions ||
-        reviewRoot.next_actions ||
-        reviewRoot.recommendations ||
-        resultRoot.nextActions ||
-        resultRoot.next_actions ||
+        reviewRoot.nextActions ??
+        reviewRoot.next_actions ??
+        reviewRoot.recommendations ??
+        resultRoot.nextActions ??
+        resultRoot.next_actions ??
         [];
 
-      const recommendations = Array.isArray(rawRecommendations) ? rawRecommendations : [];
+      const recommendations: unknown[] = Array.isArray(rawRecommendations)
+        ? rawRecommendations
+        : [];
 
-      const generatedTasks: Task[] = recommendations.map((item: any): Task => {
-        const recommendation = typeof item === "string" ? { title: item } : item || {};
+      const generatedTasks: Task[] = recommendations.map((item): Task => {
+        const recommendation = typeof item === "string"
+          ? { title: item }
+          : asRecord(item);
         return {
           id: makeId(),
-          title: String(recommendation.title || recommendation.action || recommendation.name || "Review recommended action"),
-          description: String(recommendation.description || recommendation.rationale || recommendation.reason || "Review this recommendation."),
-          priority: normalizePriority(recommendation.priority),
+          title: asText(
+            recommendation.title ?? recommendation.action ?? recommendation.name,
+            "Review recommended action"
+          ),
+          description: asText(
+            recommendation.description ?? recommendation.rationale ?? recommendation.reason,
+            "Review this recommendation."
+          ),
+          priority: normalizePriority(asText(recommendation.priority)),
           status: "pending",
           humanReviewRequired: true,
         };
-      }).filter((task: Task) => task.title.trim().length > 0);
+      }).filter((task) => task.title.trim().length > 0);
 
       setSaved((previous) => {
         const oldByTitle = new Map(previous.tasks.map((task) => [task.title.trim().toLowerCase(), task]));
