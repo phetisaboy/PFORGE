@@ -49,7 +49,9 @@ The authenticated API currently exposes:
 - `PATCH /api/engagements` — updates an accessible record.
 - `DELETE /api/engagements?id=<uuid>` — deletes a record where the user is an owner or admin.
 
-These endpoints use the signed-in user's Supabase session and database RLS; they do not use a service-role key. Existing screens still use browser-local records in places, so the frontend migration to these endpoints and live multi-user isolation tests remain outstanding.
+The Pentest Workspace now loads, creates, updates, and deletes engagement records through these endpoints. It also offers an explicit import action for older browser-local pentest records. Legacy imports carry a stable local identifier so retrying an interrupted import does not create duplicate cloud records. The browser backup is cleared only after all imports and a subsequent cloud reload succeed.
+
+These endpoints use the signed-in user's Supabase session and database RLS; they do not use a service-role key. Other application areas may still use browser-local storage. Live multi-user isolation tests remain outstanding.
 
 ## 6. Verify locally
 
