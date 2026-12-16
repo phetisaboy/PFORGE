@@ -77,6 +77,27 @@ export async function POST(request: NextRequest) {
   if (JSON.stringify(data).length > 262_144) return errorResponse("Engagement data exceeds the 256 KiB limit.", 413);
 
   const supabase = await createClient();
+  const legacyLocalId = typeof data.legacyLocalId === "string"
+    ? data.legacyLocalId.slice(0, 160)
+    : null;
+
+  // Retried legacy imports resolve to the original cloud record instead of duplicating it.
+  if (legacyLocalId) {
+    const { data: existing, error: lookupError } = await supabase
+      .from("engagements")
+      .select("id, workspace_id, created_by, name, status, data, created_at, updated_at")
+      .eq("workspace_id", workspaceId)
+      .contains("data", { legacyLocalId })
+      .maybeSingle();
+
+    if (lookupError) {
+      return errorResponse("The existing import could not be checked.", 500);
+    }
+    if (existing) {
+      return NextResponse.json({ engagement: existing, alreadyImported: true });
+    }
+  }
+
   const { data: created, error } = await supabase
     .from("engagements")
     .insert({
