@@ -24,9 +24,13 @@ This updates `package.json` and `package-lock.json` together.
 
 Open the SQL Editor in the new PFORGE Supabase project and run:
 
-`supabase/migrations/202612160001_initial_workspace.sql`
+Run these migrations in order in the SQL Editor:
 
-It creates profiles, workspaces, workspace memberships, a new-user trigger, and baseline RLS policies. New signups receive a personal workspace. Membership writes are intentionally not exposed to ordinary clients.
+1. `supabase/migrations/202612160001_initial_workspace.sql`
+2. `supabase/migrations/202612160002_harden_workspace_privileges.sql`
+3. `supabase/migrations/202612160003_workspace_engagements.sql`
+
+They create profiles, workspaces, workspace memberships, a new-user trigger, baseline RLS policies, restricted client privileges, and workspace-scoped engagement records. New signups receive a personal workspace. Membership writes are intentionally not exposed to ordinary clients. Engagement records are visible only to workspace members; owners and admins can delete them, while owners, admins, and members can create or update them. The JSON record is capped at 256 KiB.
 
 ## 4. Configure email authentication
 
