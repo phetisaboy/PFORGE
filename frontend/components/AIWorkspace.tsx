@@ -39,6 +39,7 @@ export default function AIWorkspace() {
   const [engagements, setEngagements] = useState<Engagement[]>([]);
   const [loaded, setLoaded] = useState(false);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Restore local chat and engagement state after browser hydration. */
   useEffect(() => {
     let restored: Chat[] = [];
     try {
@@ -53,11 +54,14 @@ export default function AIWorkspace() {
     setEngagements(readEngagements());
     setLoaded(true);
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Surface a local-storage write failure from the persistence effect. */
   useEffect(() => {
     if (!loaded) return;
     try { localStorage.setItem(CHAT_KEY, JSON.stringify(chats)); } catch { setError("Chat history could not be saved in this browser."); }
   }, [chats, loaded]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     const refresh = () => setEngagements(readEngagements());
