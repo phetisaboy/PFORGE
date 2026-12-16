@@ -1,6 +1,6 @@
 "use client";
 
-import { useWorkspacePreferences, defaults, type Preferences } from "../../components/WorkspacePreferencesProvider";
+import { useWorkspacePreferences, type Preferences } from "../../components/WorkspacePreferencesProvider";
 
 function PreferenceRow({
   title,
@@ -221,7 +221,7 @@ export default function SettingsPage() {
             are not an account-wide profile or cloud synchronization service.
           </p>
           <p>
-            Clearing this browser's site data may remove locally stored
+            Clearing this browser&apos;s site data may remove locally stored
             preferences.
           </p>
         </div>
