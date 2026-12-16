@@ -106,8 +106,23 @@ export function useWorkspaceEngagements() {
     }
 
     void loadEngagements();
-    return () => { cancelled = true; };
+    window.addEventListener("focus", loadEngagements);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", loadEngagements);
+    };
   }, [mode, workspaceId]);
+
+  useEffect(() => {
+    if (mode !== "local") return;
+    const refreshLocalRecords = () => setEngagements(readLegacyRecords());
+    window.addEventListener("focus", refreshLocalRecords);
+    window.addEventListener("storage", refreshLocalRecords);
+    return () => {
+      window.removeEventListener("focus", refreshLocalRecords);
+      window.removeEventListener("storage", refreshLocalRecords);
+    };
+  }, [mode]);
 
   function selectWorkspace(nextWorkspaceId: string) {
     if (nextWorkspaceId === workspaceId) return;
