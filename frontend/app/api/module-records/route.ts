@@ -121,3 +121,60 @@ export async function DELETE(request: NextRequest) {
     headers: { "Cache-Control": "private, no-store" },
   });
 }
+
+
+export async function PATCH(request: NextRequest) {
+  const user = await getVerifiedUser();
+  if (!user) return errorResponse("Authentication required.", 401);
+
+  const raw = await request.text();
+  if (raw.length > MAX_BODY_LENGTH) return errorResponse("Request is too large.", 413);
+
+  let body: unknown;
+  try { body = JSON.parse(raw); } catch { return errorResponse("Invalid JSON request.", 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return errorResponse("A JSON object is required.", 400);
+  }
+
+  const input = body as Record<string, unknown>;
+  if (!validId(input.id)) return errorResponse("A valid record id is required.", 400);
+
+  const updates: { title?: string; detail?: string; status?: string } = {};
+  if (input.title !== undefined) {
+    if (typeof input.title !== "string" || !input.title.trim() || input.title.trim().length > 180) {
+      return errorResponse("Title must be between 1 and 180 characters.", 400);
+    }
+    updates.title = input.title.trim();
+  }
+  if (input.detail !== undefined) {
+    if (typeof input.detail !== "string" || input.detail.length > 4000) {
+      return errorResponse("Details must be 4,000 characters or fewer.", 400);
+    }
+    updates.detail = input.detail;
+  }
+  if (input.status !== undefined) {
+    if (typeof input.status !== "string" || !input.status.trim() || input.status.trim().length > 80) {
+      return errorResponse("A valid status is required.", 400);
+    }
+    updates.status = input.status.trim();
+  }
+  if (!Object.keys(updates).length) return errorResponse("No supported fields were supplied.", 400);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("module_records")
+    .update(updates)
+    .eq("id", input.id)
+    .select("id, workspace_id, created_by, module_key, title, detail, status, created_at")
+    .maybeSingle();
+
+  if (error) {
+    if (error.code === "42501") return errorResponse("You do not have permission to update this workspace record.", 403);
+    return errorResponse("The module record could not be updated.", 500);
+  }
+  if (!data) return errorResponse("Record not found or not accessible.", 404);
+
+  return NextResponse.json({ record: data }, {
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
