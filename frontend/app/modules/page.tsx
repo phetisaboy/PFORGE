@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useWorkspaceEngagements } from "@/lib/useWorkspaceEngagements";
 
 type WorkspaceRecord = {
   id: string;
@@ -22,13 +23,6 @@ type Finding = {
   createdAt?: string;
 };
 
-type Engagement = {
-  id?: string;
-  name?: string;
-  findings?: Finding[];
-};
-
-const ENGAGEMENT_KEY = "probeforge-ai-pentest-agent-v1";
 const RECORD_PREFIX = "pforge-module-records-v1-";
 const INTEGRATION_KEY = "pforge-integration-settings-v1";
 const ONBOARDING_KEY = "pforge-onboarding-v1";
@@ -52,11 +46,11 @@ const moduleInfo: Record<string, { title: string; description: string }> = {
   },
   repositories: {
     title: "Repositories",
-    description: "Maintain a local inventory of repositories and their ownership.",
+    description: "Maintain a workspace-scoped inventory of repositories and their ownership.",
   },
   domains: {
     title: "Domains",
-    description: "Maintain a domain inventory and ownership records.",
+    description: "Maintain a workspace-scoped domain inventory and ownership records.",
   },
   perimeter: {
     title: "Perimeter",
@@ -68,7 +62,7 @@ const moduleInfo: Record<string, { title: string; description: string }> = {
   },
   "supply-chain": {
     title: "Supply Chain",
-    description: "Track software components, dependencies and supply-chain notes.",
+    description: "Track software components, dependencies and supply-chain notes in the selected workspace.",
   },
   containers: {
     title: "Containers",
@@ -149,7 +143,7 @@ const recordConfig: Record<string, {
   support: {
     singular: "Support request",
     titlePlaceholder: "Support topic",
-    detailPlaceholder: "Describe the issue or question. This is saved locally only...",
+    detailPlaceholder: "Describe the issue or question. Support notes are saved in this workspace.",
     statuses: ["Draft", "Prepared", "Resolved"],
   },
 };
@@ -205,59 +199,81 @@ function EmptyState({
   );
 }
 
-function readEngagements(): Engagement[] {
-  try {
-    const parsed: unknown = JSON.parse(
-      localStorage.getItem(ENGAGEMENT_KEY) || "[]"
-    );
-
-    if (Array.isArray(parsed)) return parsed as Engagement[];
-
-    if (parsed && typeof parsed === "object") {
-      const data = parsed as Record<string, unknown>;
-      if (Array.isArray(data.engagements)) return data.engagements as Engagement[];
-      if (Array.isArray(data.records)) return data.records as Engagement[];
-    }
-  } catch {
-    // Ignore invalid local records.
-  }
-
-  return [];
-}
-
 function IssuesWorkspace() {
-  const [findings, setFindings] = useState<Finding[]>([]);
+  const {
+    workspaces,
+    workspaceId,
+    setWorkspaceId,
+    engagements,
+    mode,
+    loaded,
+    error,
+  } = useWorkspaceEngagements();
   const [query, setQuery] = useState("");
   const [severity, setSeverity] = useState("all");
 
-  /* eslint-disable react-hooks/set-state-in-effect -- Restore browser-stored workspace records after hydration. */
-  useEffect(() => {
-    const records = readEngagements();
-    setFindings(
-      records.flatMap((record) =>
-        Array.isArray(record.findings) ? record.findings : []
+  const findings = useMemo(() => engagements.flatMap((record) => {
+    const rawFindings = record.data?.findings;
+    if (!Array.isArray(rawFindings)) return [];
+
+    return rawFindings
+      .filter((value): value is Finding =>
+        !!value && typeof value === "object" && !Array.isArray(value)
       )
+      .map((finding) => ({
+        ...finding,
+        engagementName: record.name || "Unnamed engagement",
+      }));
+  }), [engagements]);
+
+  const filtered = useMemo(() => findings.filter((item) => {
+    const searchable =
+      `${item.title || item.name || ""} ${item.description || ""} ${item.engagementName || ""}`.toLowerCase();
+
+    return (
+      (!query || searchable.includes(query.toLowerCase())) &&
+      (severity === "all" ||
+        (item.severity || "").toLowerCase() === severity)
     );
-  }, []);
-  /* eslint-enable react-hooks/set-state-in-effect */
-
-  const filtered = useMemo(() => {
-    return findings.filter((item) => {
-      const searchable =
-        `${item.title || ""} ${item.name || ""} ${item.description || ""}`.toLowerCase();
-
-      return (
-        (!query || searchable.includes(query.toLowerCase())) &&
-        (severity === "all" ||
-          (item.severity || "").toLowerCase() === severity)
-      );
-    });
-  }, [findings, query, severity]);
+  }), [findings, query, severity]);
 
   const levels = ["Critical", "High", "Medium", "Low"];
 
   return (
     <div className="space-y-5">
+      <Panel>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-white">Workspace findings</h2>
+            <p className="mt-1 text-sm text-slate-400">
+              Findings are read from the selected workspace engagement records.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {workspaces.length > 1 && (
+              <select
+                aria-label="Select workspace"
+                value={workspaceId}
+                onChange={(event) => setWorkspaceId(event.target.value)}
+                className="max-w-48 rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-xs text-slate-300"
+              >
+                {workspaces.map((workspace) => (
+                  <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
+                ))}
+              </select>
+            )}
+            <span className={`rounded-full border px-3 py-1 text-xs ${
+              mode === "cloud"
+                ? "border-emerald-500/20 bg-emerald-500/[0.07] text-emerald-300"
+                : "border-amber-500/20 bg-amber-500/[0.07] text-amber-300"
+            }`}>
+              {mode === "cloud" ? "Cloud workspace" : mode === "local" ? "Browser only" : "Connecting"}
+            </span>
+          </div>
+        </div>
+        {error && <p role="status" className="mt-3 text-xs text-amber-300">{error}</p>}
+      </Panel>
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {levels.map((level) => (
           <Panel key={level}>
@@ -291,10 +307,12 @@ function IssuesWorkspace() {
           </select>
         </div>
 
-        {filtered.length === 0 ? (
+        {!loaded ? (
+          <p className="py-8 text-center text-sm text-slate-400">Loading workspace findings...</p>
+        ) : filtered.length === 0 ? (
           <EmptyState
             title="No findings available"
-            description="Findings from your existing Agent engagements will appear here. PFORGE does not invent or independently verify vulnerabilities."
+            description="Findings recorded in your selected workspace engagements will appear here. PFORGE does not invent or independently verify vulnerabilities."
           />
         ) : (
           <div className="mt-5 divide-y divide-white/[0.07]">
@@ -303,6 +321,7 @@ function IssuesWorkspace() {
                 <div>
                   <p className="font-medium text-white">{item.title || item.name || "Untitled finding"}</p>
                   <p className="mt-1 text-sm text-slate-400">{item.description || "No description supplied."}</p>
+                  <p className="mt-1 text-xs text-slate-500">Engagement: {item.engagementName || "Unspecified"}</p>
                 </div>
                 <div className="flex gap-2 text-xs text-slate-300">
                   <span className="rounded-full border border-white/10 px-3 py-1">{item.severity || "Unclassified"}</span>
