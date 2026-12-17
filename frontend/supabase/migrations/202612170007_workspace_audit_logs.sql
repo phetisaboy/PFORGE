@@ -73,9 +73,12 @@ begin
     workspace_key, actor_key, action_key, entity_key, record_key, left(summary_text, 240)
   );
 
-  return case when TG_OP = 'DELETE' then OLD else NEW end;
+  if TG_OP = 'DELETE' then
+    return OLD;
+  end if;
+  return NEW;
 end;
-$$;
+$;
 
 revoke all privileges on function public.log_workspace_record_change()
   from public, anon, authenticated;
