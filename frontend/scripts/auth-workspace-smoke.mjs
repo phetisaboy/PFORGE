@@ -1,0 +1,121 @@
+import { spawn } from "node:child_process";
+
+const port = process.env.PFORGE_SMOKE_PORT || "3100";
+const origin = `http://127.0.0.1:${port}`;
+const env = {
+  ...process.env,
+  NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || "https://ci-placeholder.supabase.co",
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_ci_placeholder",
+  NEXT_PUBLIC_SITE_URL: origin,
+  PORT: port,
+};
+
+const command = process.platform === "win32" ? "npm.cmd" : "npm";
+const server = spawn(command, ["run", "start", "--", "--hostname", "127.0.0.1", "--port", port], {
+  cwd: process.cwd(),
+  env,
+  stdio: "inherit",
+  shell: process.platform === "win32",
+});
+
+const checks = [];
+
+async function waitForServer() {
+  const deadline = Date.now() + 45_000;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${origin}/login`, { redirect: "manual" });
+      if (response.status === 200) return;
+    } catch {
+      // The server may still be starting.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 750));
+  }
+  throw new Error("Next.js server did not become ready within 45 seconds.");
+}
+
+async function check(name, request, expectedStatus, verify = () => {}) {
+  const response = await request;
+  if (response.status !== expectedStatus) {
+    throw new Error(`${name}: expected HTTP ${expectedStatus}, received ${response.status}.`);
+  }
+  await verify(response);
+  checks.push(name);
+}
+
+try {
+  await waitForServer();
+
+  await check(
+    "Login page is publicly reachable",
+    fetch(`${origin}/login`, { redirect: "manual" }),
+    200,
+  );
+
+  await check(
+    "Signup page is publicly reachable",
+    fetch(`${origin}/signup`, { redirect: "manual" }),
+    200,
+  );
+
+  await check(
+    "Unauthenticated dashboard access redirects to login",
+    fetch(`${origin}/dashboard`, { redirect: "manual" }),
+    307,
+    (response) => {
+      const location = response.headers.get("location") || "";
+      if (!location.startsWith("/login")) {
+        throw new Error(`Protected dashboard redirected to unexpected location: ${location}`);
+      }
+    },
+  );
+
+  await check(
+    "Workspace API rejects unauthenticated requests",
+    fetch(`${origin}/api/workspaces`, { redirect: "manual" }),
+    401,
+  );
+
+  await check(
+    "Engagement read API rejects unauthenticated requests",
+    fetch(`${origin}/api/engagements?workspaceId=not-a-uuid`, { redirect: "manual" }),
+    401,
+  );
+
+  await check(
+    "Engagement create API rejects unauthenticated requests",
+    fetch(`${origin}/api/engagements`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Security response headers are present",
+    fetch(`${origin}/login`, { redirect: "manual" }),
+    200,
+    (response) => {
+      const expected = [
+        ["x-content-type-options", "nosniff"],
+        ["x-frame-options", "DENY"],
+        ["referrer-policy", "strict-origin-when-cross-origin"],
+      ];
+      for (const [header, value] of expected) {
+        if (response.headers.get(header) !== value) {
+          throw new Error(`Expected ${header}: ${value}`);
+        }
+      }
+    },
+  );
+
+  console.log(`\nPFORGE auth/workspace smoke tests passed: ${checks.length}/${checks.length}`);
+  for (const name of checks) console.log(`  PASS  ${name}`);
+} catch (error) {
+  console.error("\nPFORGE auth/workspace smoke tests failed:", error);
+  process.exitCode = 1;
+} finally {
+  server.kill("SIGTERM");
+}
