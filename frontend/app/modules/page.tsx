@@ -1015,6 +1015,12 @@ function ApiWorkspace() {
       access: "Authenticated · module allowlist and workspace role policies",
     },
     {
+      path: "/api/audit-logs",
+      methods: "GET",
+      purpose: "Read the latest metadata-only workspace activity events.",
+      access: "Authenticated · workspace owner/admin only · RLS enforced",
+    },
+    {
       path: "/api/pentest-agent",
       methods: "POST",
       purpose: "Generate advisory workspace chat responses or a written assessment plan.",
