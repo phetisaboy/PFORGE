@@ -794,33 +794,90 @@ function OnboardingWorkspace() {
     "Review workspace settings",
     "Record your first repository",
     "Add an authorized domain",
-    "Review the integrations page",
-    "Plan your next pentest",
+    "Review integration setup",
+    "Create your first engagement",
   ];
+  const [records, setRecords] = useState<{ id: string; title: string; status: string }[]>([]);
+  const [workspaceId, setWorkspaceId] = useState("");
+  const [role, setRole] = useState("viewer");
+  const [loading, setLoading] = useState(true);
+  const [savingTask, setSavingTask] = useState("");
+  const [message, setMessage] = useState("");
 
-  const [completed, setCompleted] = useState<string[]>([]);
-
-  /* eslint-disable react-hooks/set-state-in-effect -- Restore onboarding checklist state from browser storage. */
   useEffect(() => {
-    try {
-      const value = JSON.parse(localStorage.getItem(ONBOARDING_KEY) || "[]");
-      setCompleted(Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
-    } catch {
-      setCompleted([]);
+    let cancelled = false;
+    async function load() {
+      try {
+        const workspaceResponse = await fetch("/api/workspaces", { cache: "no-store" });
+        const workspacePayload = await workspaceResponse.json() as {
+          error?: string;
+          workspaces?: { id: string; name: string; role: string }[];
+        };
+        if (!workspaceResponse.ok) throw new Error(workspacePayload.error || "Workspace access is unavailable.");
+        const available = Array.isArray(workspacePayload.workspaces) ? workspacePayload.workspaces : [];
+        if (!available.length) throw new Error("No workspace is available for this account.");
+        const preferred = localStorage.getItem("pforge-active-workspace-v1");
+        const selected = available.find((item) => item.id === preferred) || available[0];
+        const response = await fetch(
+          `/api/module-records?workspaceId=${encodeURIComponent(selected.id)}&moduleKey=onboarding`,
+          { cache: "no-store" }
+        );
+        const payload = await response.json() as {
+          error?: string;
+          records?: { id: string; title: string; status: string }[];
+        };
+        if (!response.ok) throw new Error(payload.error || "Onboarding progress could not be loaded.");
+        if (cancelled) return;
+        setWorkspaceId(selected.id);
+        setRole(selected.role);
+        setRecords(Array.isArray(payload.records) ? payload.records : []);
+        localStorage.setItem("pforge-active-workspace-v1", selected.id);
+        setMessage("");
+      } catch (error) {
+        if (!cancelled) setMessage(error instanceof Error ? error.message : "Onboarding could not be loaded.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
+    void load();
+    return () => { cancelled = true; };
   }, []);
-  /* eslint-enable react-hooks/set-state-in-effect */
 
-  function toggle(task: string) {
-    const next = completed.includes(task)
-      ? completed.filter((item) => item !== task)
-      : [...completed, task];
+  const completed = tasks.filter((task) =>
+    records.some((record) => record.title === task && record.status === "Completed")
+  );
 
-    setCompleted(next);
+  async function toggle(task: string) {
+    if (role === "viewer") {
+      setMessage("Your workspace role is view-only. Ask an owner or admin for editor access.");
+      return;
+    }
+    if (!workspaceId || savingTask) return;
+    setSavingTask(task);
+    setMessage("");
+    const existing = records.find((record) => record.title === task);
+    const nextStatus = existing?.status === "Completed" ? "Not started" : "Completed";
     try {
-      localStorage.setItem(ONBOARDING_KEY, JSON.stringify(next));
-    } catch {
-      // Checklist remains interactive for this session.
+      const response = await fetch("/api/module-records", {
+        method: existing ? "PATCH" : "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(existing
+          ? { id: existing.id, status: nextStatus }
+          : { workspaceId, moduleKey: "onboarding", title: task, detail: "PFORGE workspace setup checklist item.", status: nextStatus }),
+      });
+      const payload = await response.json() as {
+        error?: string;
+        record?: { id: string; title: string; status: string };
+      };
+      if (!response.ok || !payload.record) throw new Error(payload.error || "Progress could not be saved.");
+      setRecords((current) => existing
+        ? current.map((record) => record.id === existing.id ? payload.record! : record)
+        : [...current, payload.record!]);
+      setMessage("Progress saved to this workspace.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Progress could not be saved.");
+    } finally {
+      setSavingTask("");
     }
   }
 
@@ -829,21 +886,30 @@ function OnboardingWorkspace() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="font-semibold text-white">Workspace setup checklist</h2>
-          <p className="mt-1 text-sm text-slate-400">Track your initial PFORGE setup. This checklist is saved in this browser only.</p>
+          <p className="mt-1 text-sm text-slate-400">Your progress is saved to the selected workspace and shared with its members.</p>
         </div>
         <span className="text-sm font-semibold text-neutral-300">{completed.length}/{tasks.length}</span>
       </div>
       <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/10">
         <div className="h-full rounded-full bg-neutral-500 transition-all" style={{ width: `${completed.length / tasks.length * 100}%` }} />
       </div>
-      <div className="mt-5 space-y-3">
-        {tasks.map((task) => (
-          <label key={task} className="flex cursor-pointer items-center gap-3 rounded-lg border border-white/[0.07] p-3 text-sm text-slate-200">
-            <input type="checkbox" checked={completed.includes(task)} onChange={() => toggle(task)} className="size-4 accent-neutral-500" />
-            {task}
-          </label>
-        ))}
-      </div>
+      {loading ? (
+        <p className="py-6 text-sm text-slate-400">Loading workspace checklist...</p>
+      ) : (
+        <div className="mt-5 space-y-3">
+          {tasks.map((task) => {
+            const isComplete = completed.includes(task);
+            return (
+              <label key={task} className="flex cursor-pointer items-center gap-3 rounded-lg border border-white/[0.07] p-3 text-sm text-slate-200">
+                <input type="checkbox" checked={isComplete} disabled={role === "viewer" || savingTask !== ""} onChange={() => void toggle(task)} className="size-4 accent-neutral-500" />
+                <span className={isComplete ? "text-slate-500 line-through" : ""}>{task}</span>
+                {savingTask === task && <span className="ml-auto text-xs text-slate-500">Saving...</span>}
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {message && <p role="status" aria-live="polite" className="mt-4 text-xs text-slate-400">{message}</p>}
     </Panel>
   );
 }
