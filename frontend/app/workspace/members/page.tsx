@@ -9,11 +9,20 @@ type Member = {
   role: "owner" | "admin" | "member" | "viewer";
   joinedAt: string;
 };
+type AuditEntry = {
+  id: number;
+  actor: string;
+  target: string;
+  previousRole: string;
+  newRole: string;
+  createdAt: string;
+};
 
 export default function WorkspaceMembersPage() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceId, setWorkspaceId] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
+  const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [currentUserId, setCurrentUserId] = useState("");
   const [currentRole, setCurrentRole] = useState("");
   const [loading, setLoading] = useState(true);
@@ -65,10 +74,12 @@ export default function WorkspaceMembersPage() {
           currentUserId?: string;
           currentRole?: string | null;
           members?: Member[];
+          audit?: AuditEntry[];
         };
         if (!response.ok) throw new Error(payload.error || "Workspace members could not be loaded.");
         if (cancelled) return;
         setMembers(Array.isArray(payload.members) ? payload.members : []);
+        setAudit(Array.isArray(payload.audit) ? payload.audit : []);
         setCurrentUserId(payload.currentUserId || "");
         setCurrentRole(payload.currentRole || "viewer");
         localStorage.setItem("pforge-active-workspace-v1", workspaceId);
@@ -185,6 +196,27 @@ export default function WorkspaceMembersPage() {
           </div>
         )}
       </section>
+
+      {(currentRole === "owner" || currentRole === "admin") && (
+        <section className="rounded-2xl border border-white/10 bg-[#10182A] p-5 sm:p-6">
+          <h2 className="font-semibold text-white">Role change history</h2>
+          <p className="mt-1 text-sm text-slate-400">Recent permission changes recorded for this workspace.</p>
+          {audit.length === 0 ? (
+            <p className="py-8 text-sm text-slate-500">No role changes have been recorded yet.</p>
+          ) : (
+            <div className="mt-4 divide-y divide-white/[0.07]">
+              {audit.map((entry) => (
+                <div key={entry.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-slate-300">
+                    <span className="font-medium text-white">{entry.actor}</span> changed {entry.target} from {entry.previousRole} to {entry.newRole}.
+                  </p>
+                  <time className="text-xs text-slate-500" dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString()}</time>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="rounded-2xl border border-white/10 bg-[#10182A] p-5 sm:p-6">
         <h2 className="font-semibold text-white">Role permissions</h2>
