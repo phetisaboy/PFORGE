@@ -1016,3 +1016,58 @@ body {
 }
 #pforge-workspace-shell main:has(.max-w-\[1440px\]) { max-width:none !important; }
 #pforge-workspace-shell main:has(.max-w-\[1440px\]) > * { max-width:1440px !important; height:100%; }
+
+
+/* PFORGE authentication experience */
+.pforge-auth-grid{display:grid;grid-template-columns:minmax(390px,.92fr) minmax(0,1.08fr);min-height:100dvh}
+.pforge-auth-form-side{display:flex;min-height:100dvh;flex-direction:column;padding:30px clamp(24px,5vw,76px) 22px;background:#090909}
+.pforge-auth-brand{display:inline-flex;width:max-content;align-items:center;gap:10px;color:#f5f5f5;font-size:13px;font-weight:750;letter-spacing:.19em}
+.pforge-auth-mark{display:grid;width:30px;height:30px;place-items:center;border:1px solid rgba(255,255,255,.2);border-radius:8px;background:#171717;font-size:14px;letter-spacing:0}
+.pforge-auth-form-wrap{width:100%;max-width:410px;margin:auto;padding:58px 0}
+.pforge-auth-heading{margin-bottom:27px}
+.pforge-auth-kicker{color:#777;font-size:9px;font-weight:700;letter-spacing:.2em}
+.pforge-auth-heading h1,.pforge-auth-mobile-heading h1{margin:10px 0 0;color:#f5f5f5;font-size:29px;font-weight:620;letter-spacing:-.045em}
+.pforge-auth-heading p,.pforge-auth-mobile-heading p{margin:8px 0 0;color:#888;font-size:12px;line-height:1.7}
+.pforge-auth-social{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pforge-auth-provider{display:flex;width:100%;min-height:43px;align-items:center;justify-content:center;gap:9px;border:1px solid rgba(255,255,255,.15);border-radius:8px;background:#111;color:#e5e5e5;font-size:11px;font-weight:550;transition:background .15s,border-color .15s}
+.pforge-auth-provider:hover{border-color:rgba(255,255,255,.3);background:#1a1a1a}
+.pforge-auth-provider-icon{font-size:16px;font-weight:750}
+.pforge-auth-divider{display:flex;align-items:center;gap:13px;margin:23px 0;color:#666;font-size:8px;font-weight:650;letter-spacing:.15em}
+.pforge-auth-divider span{height:1px;flex:1;background:rgba(255,255,255,.1)}
+.pforge-auth-fields{display:grid;gap:16px}
+.pforge-auth-fields label{display:grid;gap:8px;color:#c9c9c9;font-size:11px;font-weight:550}
+.pforge-auth-fields input{width:100%;height:44px;border:1px solid rgba(255,255,255,.14);border-radius:8px;background:#111;padding:0 13px;color:#f5f5f5;font-size:12px;outline:none;transition:border-color .15s,box-shadow .15s}
+.pforge-auth-fields input::placeholder{color:#5f5f5f}
+.pforge-auth-fields input:focus{border-color:#aaa;box-shadow:0 0 0 3px rgba(255,255,255,.06)}
+.pforge-auth-label-note{margin-left:5px;color:#777;font-size:9px;font-weight:400}
+.pforge-auth-forgot{display:flex;justify-content:flex-end;margin-top:-7px}
+.pforge-auth-forgot a,.pforge-auth-switch a{color:#e5e5e5;text-decoration:underline;text-decoration-color:#666;text-underline-offset:3px}
+.pforge-auth-forgot a{font-size:10px}
+.pforge-auth-submit{display:flex;min-height:45px;align-items:center;justify-content:center;gap:12px;border:1px solid #f0f0f0;border-radius:8px;background:#f0f0f0;color:#111;font-size:11px;font-weight:700;transition:background .15s}
+.pforge-auth-submit:hover{background:#fff}
+.pforge-auth-submit span{font-size:15px}
+.pforge-auth-switch{margin:25px 0 0;color:#858585;text-align:center;font-size:11px}
+.pforge-auth-legal{margin:24px 0 0;color:#555;text-align:center;font-size:9px;line-height:1.7}
+.pforge-auth-alert,.pforge-auth-success{margin:0 0 18px;border:1px solid rgba(248,113,113,.25);border-radius:8px;background:rgba(127,29,29,.14);padding:11px 12px;color:#fca5a5;font-size:11px;line-height:1.6}
+.pforge-auth-success{border-color:rgba(110,231,183,.2);background:rgba(6,78,59,.16);color:#a7f3d0}
+.pforge-auth-footer{display:flex;justify-content:space-between;gap:12px;color:#555;font-size:9px}
+.pforge-auth-visual{position:relative;display:flex;min-height:100dvh;flex-direction:column;justify-content:space-between;overflow:hidden;border-left:1px solid rgba(255,255,255,.08);background:radial-gradient(ellipse at 50% 44%,rgba(255,255,255,.075),transparent 37%),linear-gradient(145deg,#111 0%,#080808 60%)}
+.pforge-auth-visual:before,.pforge-auth-visual:after{position:absolute;right:-10%;left:-10%;height:240px;border:1px solid rgba(255,255,255,.055);border-radius:50%;content:"";pointer-events:none}
+.pforge-auth-visual:before{top:22%;transform:rotate(-13deg)}
+.pforge-auth-visual:after{top:27%;transform:rotate(13deg)}
+.pforge-auth-visual-top,.pforge-auth-visual-bottom{position:relative;z-index:1;display:flex;justify-content:space-between;gap:14px;padding:34px clamp(25px,5vw,72px);color:#777;font-size:8px;letter-spacing:.13em}
+.pforge-auth-live{display:flex;align-items:center;gap:7px;color:#aaa}
+.pforge-auth-live i,.pforge-auth-trust-row i{width:6px;height:6px;border-radius:50%;background:#bdbdbd;box-shadow:0 0 10px rgba(255,255,255,.35)}
+.pforge-auth-visual-center{position:relative;z-index:1;display:flex;align-items:center;flex-direction:column;padding:50px 28px;text-align:center}
+.pforge-auth-emblem{position:relative;display:flex;width:76px;height:76px;align-items:center;justify-content:center;flex-direction:column;gap:4px;margin-bottom:34px;border:1px solid rgba(255,255,255,.17);background:rgba(255,255,255,.025);box-shadow:0 0 70px rgba(255,255,255,.06)}
+.pforge-auth-emblem span{display:block;width:27px;height:8px;border:2px solid #eee;border-radius:2px}
+.pforge-auth-emblem span:nth-child(2){width:19px;margin-left:8px}
+.pforge-auth-visual-center h2{margin:17px 0 0;color:#f5f5f5;font-size:clamp(28px,3.5vw,43px);font-weight:550;letter-spacing:-.055em;line-height:1.12}
+.pforge-auth-visual-copy{max-width:390px;margin:15px 0 0;color:#858585;font-size:12px;line-height:1.8}
+.pforge-auth-trust-row{display:flex;flex-wrap:wrap;justify-content:center;gap:20px;margin-top:35px;color:#aaa;font-size:9px}
+.pforge-auth-trust-row span{display:flex;align-items:center;gap:7px}
+.pforge-auth-trust-row i{width:5px;height:5px;background:#777}
+.pforge-auth-mobile-heading{display:none}
+@media(max-width:900px){.pforge-auth-grid{grid-template-columns:minmax(350px,.9fr) minmax(0,1.1fr)}.pforge-auth-form-side{padding-inline:28px}.pforge-auth-visual-top,.pforge-auth-visual-bottom{padding-inline:25px}.pforge-auth-social{grid-template-columns:1fr}}
+@media(max-width:700px){.pforge-auth-grid{display:block}.pforge-auth-form-side{min-height:100dvh;padding:22px 22px 18px}.pforge-auth-form-wrap{max-width:430px;padding:45px 0}.pforge-auth-visual{display:none}.pforge-auth-heading h1{font-size:27px}.pforge-auth-social{grid-template-columns:1fr 1fr}.pforge-auth-footer{font-size:8px}}
+@media(max-width:390px){.pforge-auth-social{grid-template-columns:1fr}.pforge-auth-form-side{padding-inline:17px}}
