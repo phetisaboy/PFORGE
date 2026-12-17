@@ -26,12 +26,8 @@ export default function WorkspaceFrame({
   const compact = loaded && preferences.compactLayout;
   const isAuthPage = pathname === "/login" || pathname === "/signup" || pathname === "/forgot-password";
 
-  if (isAuthPage) {
-    return <div className="min-h-dvh w-full overflow-y-auto bg-[#080808]">{children}</div>;
-  }
-
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (isAuthPage || !mobileMenuOpen) return;
 
     const previousOverflow = document.body.style.overflow;
 
@@ -51,11 +47,16 @@ export default function WorkspaceFrame({
   }, [mobileMenuOpen]);
 
   useEffect(() => {
+    if (isAuthPage) return;
     if (workspaceRef.current) {
       workspaceRef.current.scrollTop = 0;
     }
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [pathname]);
+
+  if (isAuthPage) {
+    return <div className="min-h-dvh w-full overflow-y-auto bg-[#080808]">{children}</div>;
+  }
 
   return (
     <div
