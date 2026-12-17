@@ -1,6 +1,7 @@
 "use client";
 
 import { useWorkspacePreferences, type Preferences } from "../../components/WorkspacePreferencesProvider";
+import WorkspaceManager from "../../components/WorkspaceManager";
 
 function PreferenceRow({
   title,
@@ -101,6 +102,8 @@ export default function SettingsPage() {
           configuration, and understand how your local settings are stored.
         </p>
       </header>
+
+      <WorkspaceManager />
 
       <section className="rounded-2xl border border-white/10 bg-[#10182A] p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
