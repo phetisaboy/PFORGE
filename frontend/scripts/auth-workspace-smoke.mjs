@@ -160,6 +160,14 @@ try {
 
 
   await check(
+    "Workspace audit API rejects unauthenticated reads",
+    fetch(`${origin}/api/audit-logs?workspaceId=00000000-0000-4000-8000-000000000000`, {
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
     "Workspace member API rejects unauthenticated reads",
     fetch(`${origin}/api/workspace-members?workspaceId=00000000-0000-4000-8000-000000000000`, {
       redirect: "manual",
