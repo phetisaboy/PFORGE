@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-type Workspace = { id: string; name: string };
+type Workspace = { id: string; name: string; role: string };
 
 const ACTIVE_WORKSPACE_KEY = "pforge-active-workspace-v1";
 
@@ -123,7 +123,7 @@ export default function WorkspaceManager() {
           <div key={workspace.id} className="flex flex-col gap-3 rounded-xl border border-white/10 p-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-white">{workspace.name}</p>
-              <p className="mt-1 text-[10px] text-neutral-500">{workspace.id}</p>
+              <p className="mt-1 text-[10px] capitalize text-neutral-500">{workspace.role} · {workspace.id}</p>
             </div>
             {activeId === workspace.id ? (
               <span className="w-fit rounded-full border border-emerald-500/20 px-3 py-1 text-xs text-emerald-300">Selected</span>
