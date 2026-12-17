@@ -72,6 +72,18 @@ try {
   );
 
   await check(
+    "Unauthenticated reports page redirects to login",
+    fetch(`${origin}/reports`, { redirect: "manual" }),
+    307,
+    (response) => {
+      const location = response.headers.get("location") || "";
+      if (new URL(location, origin).pathname !== "/login") {
+        throw new Error(`Protected reports page redirected to unexpected location: ${location}`);
+      }
+    },
+  );
+
+  await check(
     "Workspace API rejects unauthenticated requests",
     fetch(`${origin}/api/workspaces`, { redirect: "manual" }),
     401,
