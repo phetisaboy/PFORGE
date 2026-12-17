@@ -24,7 +24,6 @@ type Finding = {
 };
 
 const RECORD_PREFIX = "pforge-module-records-v1-";
-const ONBOARDING_KEY = "pforge-onboarding-v1";
 
 const moduleInfo: Record<string, { title: string; description: string }> = {
   issues: {
