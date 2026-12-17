@@ -11,6 +11,7 @@ const PROTECTED_PATHS = [
   "/red-team",
   "/settings",
   "/workspace",
+  "/reports",
 ];
 
 function requiresAuthentication(pathname: string) {
