@@ -40,7 +40,11 @@ export default function WorkspaceManager() {
   }, []);
 
   useEffect(() => {
-    void loadWorkspaces();
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void loadWorkspaces();
+    });
+    return () => { cancelled = true; };
   }, [loadWorkspaces]);
 
   async function createWorkspace(event: FormEvent<HTMLFormElement>) {
