@@ -32,7 +32,8 @@ Open the SQL Editor in the new PFORGE Supabase project and run these migrations 
 6. `supabase/migrations/202612170003_workspace_integrations.sql`
 7. `supabase/migrations/202612170004_workspace_onboarding.sql`
 8. `supabase/migrations/202612170005_module_record_legacy_import.sql`
-9. `supabase/migrations/202612170006_workspace_member_management.sql`\n10. `supabase/migrations/202612170007_workspace_audit_logs.sql`
+9. `supabase/migrations/202612170006_workspace_member_management.sql`
+10. `supabase/migrations/202612170007_workspace_audit_logs.sql`
 
 They create profiles, workspaces, workspace memberships, a new-user trigger, baseline RLS policies, restricted client privileges, workspace-scoped engagement records, workspace-scoped module inventory records, integration setup notes, shared onboarding checklist progress, idempotent legacy-record import identifiers, workspace member profile visibility, and audited role management, and a metadata-only audit trail for engagement, module inventory, and membership changes. New signups receive a personal workspace. Membership writes are intentionally not exposed to ordinary clients. Workspace owners can assign admin, member, and viewer roles; admins can assign member and viewer roles. The owner role cannot be changed through the member-management workflow, and each role change is written to `workspace_member_audit`. Engagement records are visible only to workspace members; owners and admins can delete them, while owners, admins, and members can create or update them. The JSON record is capped at 256 KiB.
 
@@ -73,7 +74,8 @@ The authenticated API currently exposes:
 - `GET /api/module-records?workspaceId=<uuid>&moduleKey=<key>` — lists authorized inventory records for a supported module.
 - `POST /api/module-records` — creates a validated inventory record in a workspace where the user has an editor role.
 - `PATCH /api/module-records` — updates an inventory record where the user has an editor role.
-- `DELETE /api/module-records?id=<uuid>` — deletes a module record where the user is an owner or admin.\n- `GET /api/audit-logs?workspaceId=<uuid>` — lists the latest 100 metadata-only audit events for workspace owners and admins.
+- `DELETE /api/module-records?id=<uuid>` — deletes a module record where the user is an owner or admin.
+- `GET /api/audit-logs?workspaceId=<uuid>` — lists the latest 100 metadata-only audit events for workspace owners and admins.
 
 The Pentest Workspace now loads, creates, updates, and deletes engagement records through these endpoints. Its AI planner supports Quick, Standard, and Deep documentation modes; all remain planning-only and explicitly prohibit target interaction. The Past Runs view reads workspace-scoped engagement history. Reports can be exported as Markdown, printable PDF via the browser print dialog, and SARIF 2.1.0; generated exports label findings as user-supplied and unverified. It also offers an explicit import action for older browser-local pentest records. Legacy imports carry a stable local identifier so retrying an interrupted import does not create duplicate cloud records. The browser backup is cleared only after all imports and a subsequent cloud reload succeed.
 
@@ -101,6 +103,8 @@ GitHub Actions runs on pushes to `main` and `feature/**` branches and on pull re
 - Login and signup pages remain publicly reachable.
 - An unauthenticated request to `/dashboard` redirects to `/login`.
 - Unauthenticated requests to the workspace and engagement APIs return HTTP 401.
-- Core security response headers are present.\n- Private Reports, Past Runs, and Members pages redirect unauthenticated visitors to login.\n- Pentest planning, agent orchestration, workspace member, audit log, and workspace APIs reject unauthenticated requests.
+- Core security response headers are present.
+- Private Reports, Past Runs, and Members pages redirect unauthenticated visitors to login.
+- Pentest planning, agent orchestration, workspace member, audit log, and workspace APIs reject unauthenticated requests.
 
 The CI job uses placeholder public Supabase environment values and does not connect to the real PFORGE database or use credentials. CodeQL also runs JavaScript/TypeScript static analysis on pushes, pull requests, and a weekly schedule. These automated checks verify static code patterns and unauthenticated boundaries only. They do **not** prove email delivery, signup confirmation, authenticated login, OAuth provider setup, password recovery, profile updates, workspace creation against the live database, module-record persistence against the live database, or cross-workspace RLS isolation. Those still require live tests with separate test accounts in the PFORGE Supabase project before production deployment.
