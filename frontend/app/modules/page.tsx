@@ -327,6 +327,7 @@ function RecordsWorkspace({ view }: { view: string }) {
   const [message, setMessage] = useState("");
   const [storageMode, setStorageMode] = useState<"loading" | "cloud" | "local">("loading");
   const [workspaceId, setWorkspaceId] = useState("");
+  const [workspaces, setWorkspaces] = useState<{ id: string; name: string }[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -342,8 +343,17 @@ function RecordsWorkspace({ view }: { view: string }) {
           throw new Error(workspacePayload.error || "Workspace access is unavailable.");
         }
 
-        const selectedWorkspace = workspacePayload.workspaces?.[0];
-        if (!selectedWorkspace) throw new Error("No workspace is available for this account.");
+        const availableWorkspaces = Array.isArray(workspacePayload.workspaces)
+          ? workspacePayload.workspaces
+          : [];
+        if (!availableWorkspaces.length) throw new Error("No workspace is available for this account.");
+        setWorkspaces(availableWorkspaces);
+
+        const selectedWorkspace = availableWorkspaces.find((item) => item.id === workspaceId);
+        if (!selectedWorkspace) {
+          setWorkspaceId(availableWorkspaces[0].id);
+          return;
+        }
 
         const response = await fetch(
           `/api/module-records?workspaceId=${encodeURIComponent(selectedWorkspace.id)}&moduleKey=${encodeURIComponent(view)}`,
@@ -392,7 +402,7 @@ function RecordsWorkspace({ view }: { view: string }) {
     setStatus(config.statuses[0]);
     void loadRecords();
     return () => { cancelled = true; };
-  }, [view, config.statuses]);
+  }, [view, config.statuses, workspaceId]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -505,13 +515,31 @@ function RecordsWorkspace({ view }: { view: string }) {
                   : "Connecting to your workspace..."}
             </p>
           </div>
-          <span className={`rounded-full border px-3 py-1 text-xs ${
-            storageMode === "cloud"
-              ? "border-emerald-500/20 bg-emerald-500/[0.07] text-emerald-300"
-              : "border-amber-500/20 bg-amber-500/[0.07] text-amber-300"
-          }`}>
-            {storageMode === "cloud" ? "Cloud synced" : storageMode === "loading" ? "Connecting" : "Browser only"}
-          </span>
+          <div className="flex items-center gap-2">
+            {workspaces.length > 1 && (
+              <select
+                aria-label="Select workspace"
+                value={workspaceId}
+                onChange={(event) => {
+                  setStorageMode("loading");
+                  setRecords([]);
+                  setWorkspaceId(event.target.value);
+                }}
+                className="max-w-40 rounded-lg border border-white/10 bg-slate-950 px-2 py-1.5 text-xs text-slate-300"
+              >
+                {workspaces.map((workspace) => (
+                  <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
+                ))}
+              </select>
+            )}
+            <span className={`rounded-full border px-3 py-1 text-xs ${
+              storageMode === "cloud"
+                ? "border-emerald-500/20 bg-emerald-500/[0.07] text-emerald-300"
+                : "border-amber-500/20 bg-amber-500/[0.07] text-amber-300"
+            }`}>
+              {storageMode === "cloud" ? "Cloud synced" : storageMode === "loading" ? "Connecting" : "Browser only"}
+            </span>
+          </div>
         </div>
 
         <form onSubmit={save} className="mt-5 space-y-3">
