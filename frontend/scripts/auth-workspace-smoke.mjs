@@ -84,6 +84,28 @@ try {
   );
 
   await check(
+    "Pentest planning API rejects unauthenticated requests",
+    fetch(`${origin}/api/pentest-agent`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Agent orchestration API rejects unauthenticated requests",
+    fetch(`${origin}/api/pentest-agent/orchestrate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
     "Workspace API rejects unauthenticated requests",
     fetch(`${origin}/api/workspaces`, { redirect: "manual" }),
     401,
