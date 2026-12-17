@@ -39,6 +39,7 @@ export async function GET(request: NextRequest) {
 
   const names = new Map((profiles ?? []).map((profile) => [profile.id, profile.display_name]));
   const currentMembership = (memberships ?? []).find((member) => member.user_id === user.id);
+  if (!currentMembership) return errorResponse("Workspace not found or not accessible.", 404);
 
   return NextResponse.json({
     currentUserId: user.id,
