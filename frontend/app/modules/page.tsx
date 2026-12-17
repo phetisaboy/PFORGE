@@ -402,9 +402,6 @@ function RecordsWorkspace({ view }: { view: string }) {
       }
     }
 
-    setTitle("");
-    setDetail("");
-    setStatus(config.statuses[0]);
     void loadRecords();
     return () => { cancelled = true; };
   }, [view, config.statuses, workspaceId]);
@@ -869,7 +866,7 @@ export default function ModulesPage() {
       {view === "onboarding" && <OnboardingWorkspace />}
       {view === "api" && <ApiWorkspace />}
       {genericViews.includes(view) && view !== "pr-reviews" && (
-        <RecordsWorkspace view={view} />
+        <RecordsWorkspace key={view} view={view} />
       )}
 
       {!moduleInfo[view] && (
