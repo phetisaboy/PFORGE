@@ -332,6 +332,8 @@ function RecordsWorkspace({ view }: { view: string }) {
   const [workspaceId, setWorkspaceId] = useState("");
   const [workspaces, setWorkspaces] = useState<{ id: string; name: string; role: string }[]>([]);
   const [workspaceRole, setWorkspaceRole] = useState("viewer");
+  const [legacyRecords, setLegacyRecords] = useState<WorkspaceRecord[]>([]);
+  const [importingLegacy, setImportingLegacy] = useState(false);
   const [editingId, setEditingId] = useState("");
   const [editTitle, setEditTitle] = useState("");
   const [editDetail, setEditDetail] = useState("");
@@ -394,6 +396,18 @@ function RecordsWorkspace({ view }: { view: string }) {
           status: item.status,
           createdAt: item.created_at,
         })));
+        try {
+          const legacy = JSON.parse(localStorage.getItem(RECORD_PREFIX + view) || "[]");
+          setLegacyRecords(Array.isArray(legacy) ? legacy.filter((item): item is WorkspaceRecord =>
+            !!item && typeof item === "object" &&
+            typeof item.id === "string" &&
+            typeof item.title === "string" &&
+            typeof item.detail === "string" &&
+            typeof item.status === "string"
+          ) : []);
+        } catch {
+          setLegacyRecords([]);
+        }
         setStorageMode("cloud");
         setMessage("");
       } catch (error) {
@@ -567,6 +581,56 @@ function RecordsWorkspace({ view }: { view: string }) {
     }
   }
 
+  async function importLegacyRecords() {
+    if (storageMode !== "cloud" || workspaceRole === "viewer" || !workspaceId || importingLegacy || !legacyRecords.length) return;
+    setImportingLegacy(true);
+    setMessage("");
+    try {
+      for (const record of legacyRecords) {
+        const response = await fetch("/api/module-records", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            workspaceId,
+            moduleKey: view,
+            title: record.title,
+            detail: record.detail,
+            status: record.status,
+            legacyLocalId: record.id,
+          }),
+        });
+        const payload = await response.json() as { error?: string };
+        if (!response.ok) throw new Error(payload.error || `Could not import "${record.title}".`);
+      }
+
+      const reload = await fetch(
+        `/api/module-records?workspaceId=${encodeURIComponent(workspaceId)}&moduleKey=${encodeURIComponent(view)}`,
+        { cache: "no-store" }
+      );
+      const refreshed = await reload.json() as {
+        error?: string;
+        records?: { id: string; title: string; detail: string; status: string; created_at: string }[];
+      };
+      if (!reload.ok) throw new Error(refreshed.error || "Imported records could not be verified.");
+      setRecords((refreshed.records || []).map((item) => ({
+        id: item.id,
+        title: item.title,
+        detail: item.detail,
+        status: item.status,
+        createdAt: item.created_at,
+      })));
+      localStorage.removeItem(RECORD_PREFIX + view);
+      setLegacyRecords([]);
+      setMessage("Legacy records imported and verified in the cloud workspace.");
+    } catch (error) {
+      setMessage(error instanceof Error
+        ? `${error.message} Your browser backup has been kept; you can safely retry the import.`
+        : "Import failed. Your browser backup has been kept.");
+    } finally {
+      setImportingLegacy(false);
+    }
+  }
+
   const filtered = records.filter((item) =>
     `${item.title} ${item.detail} ${item.status}`.toLowerCase().includes(query.toLowerCase())
   );
@@ -655,13 +719,30 @@ function RecordsWorkspace({ view }: { view: string }) {
           <div>
             <h2 className="font-semibold text-white">{config.singular} inventory</h2>
             <p className="mt-1 text-sm text-slate-400">{records.length} saved records</p>
+            {storageMode === "cloud" && legacyRecords.length > 0 && (
+              <p className="mt-1 text-xs text-amber-300">
+                {legacyRecords.length} browser-only record(s) can be imported into this workspace.
+              </p>
+            )}
           </div>
+          <div className="flex flex-wrap gap-2">
+            {storageMode === "cloud" && legacyRecords.length > 0 && workspaceRole !== "viewer" && (
+              <button
+                type="button"
+                onClick={() => void importLegacyRecords()}
+                disabled={importingLegacy}
+                className="rounded-lg border border-neutral-500/30 px-3 py-2 text-xs font-semibold text-neutral-200 hover:bg-white/[0.05] disabled:opacity-50"
+              >
+                {importingLegacy ? "Importing..." : `Import ${legacyRecords.length} legacy record(s)`}
+              </button>
+            )}
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search records..."
             className="min-h-10 rounded-lg border border-white/10 bg-slate-950 px-3 text-sm text-white outline-none focus:border-neutral-400/50"
           />
+          </div>
         </div>
 
         {storageMode === "loading" ? (
