@@ -82,3 +82,14 @@ Then test signup, email confirmation, sign-in, sign-out, password recovery, pass
 ## Important implementation boundary
 
 The SSR clients and root Next.js 16 `proxy.ts` refresh and verify Supabase claims. This is the first identity foundation, not a declaration that every existing PFORGE page and API is already access-controlled. Before production use, every private page, Route Handler, Server Action, and data query must independently enforce verified identity and workspace membership. Do not store tenant data in localStorage as a substitute for server-side authorization.
+
+## 7. Automated CI checks
+
+GitHub Actions runs on pushes to `main` and `feature/**` branches and on pull requests targeting `main`. It installs from the lockfile, runs ESLint, builds the production app, then starts the built app and checks:
+
+- Login and signup pages remain publicly reachable.
+- An unauthenticated request to `/dashboard` redirects to `/login`.
+- Unauthenticated requests to the workspace and engagement APIs return HTTP 401.
+- Core security response headers are present.
+
+The CI job uses placeholder public Supabase environment values and does not connect to the real PFORGE database or use credentials. These smoke tests verify the unauthenticated boundary only. They do **not** prove email delivery, signup confirmation, authenticated login, OAuth provider setup, password recovery, profile updates, workspace creation, or cross-workspace RLS isolation. Those still require live tests with separate test accounts in the PFORGE Supabase project before production deployment.
