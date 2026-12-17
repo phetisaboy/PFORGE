@@ -68,6 +68,7 @@ The authenticated API currently exposes:
 - `DELETE /api/engagements?id=<uuid>` — deletes a record where the user is an owner or admin.
 - `GET /api/module-records?workspaceId=<uuid>&moduleKey=<key>` — lists authorized inventory records for a supported module.
 - `POST /api/module-records` — creates a validated inventory record in a workspace where the user has an editor role.
+- `PATCH /api/module-records` — updates an inventory record where the user has an editor role.
 - `DELETE /api/module-records?id=<uuid>` — deletes a module record where the user is an owner or admin.
 
 The Pentest Workspace now loads, creates, updates, and deletes engagement records through these endpoints. It also offers an explicit import action for older browser-local pentest records. Legacy imports carry a stable local identifier so retrying an interrupted import does not create duplicate cloud records. The browser backup is cleared only after all imports and a subsequent cloud reload succeed.
