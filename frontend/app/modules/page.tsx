@@ -955,7 +955,7 @@ function ApiWorkspace() {
           <div>
             <h2 className="text-xl font-semibold text-white">PFORGE API reference</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
-              A reference for the API routes currently implemented in this branch. Requests use the signed-in user's session; workspace data access is additionally constrained by Supabase Row Level Security.
+              A reference for the API routes currently implemented in this branch. Requests use the signed-in user&apos;s session; workspace data access is additionally constrained by Supabase Row Level Security.
             </p>
           </div>
           <span className="rounded-full border border-emerald-500/20 bg-emerald-500/[0.07] px-3 py-1.5 text-xs text-emerald-300">Implemented routes</span>
