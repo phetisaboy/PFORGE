@@ -1,245 +1,75 @@
-<img width="1672" height="941" alt="ProbeForge Cybersecurity Banner" src="https://github.com/user-attachments/assets/b09d3c91-abcf-44e5-81a8-9c3fae1c2244" />
-
-# PROBEFORGE
-
-<h3 align="center">AI SECURITY COPILOT</h3>
+# PFORGE
 
 <p align="center">
-  <strong>Investigate. Test. Validate. Document.</strong>
+  <strong>AI SECURITY WORKSPACE</strong><br/>
+  <em>Plan. Review. Document. Improve.</em>
 </p>
 
-<p align="center">
-  An AI-powered security workstation for authorized security testing,
-  Red Team investigations and CTF challenges.
-</p>
+PFORGE is an AI-assisted security workspace for organizing authorized security assessment engagements, review records, evidence, findings and reports.
 
-<p align="center">
-  <strong>PROJECT STATUS: EARLY DEVELOPMENT</strong>
-</p>
+## Current implementation
 
----
+The active application is a Next.js App Router application using TypeScript, React, Tailwind CSS and Supabase Auth/Postgres. The current implementation is being developed on the `feature/supabase-foundation` branch.
 
-## Overview
+| Area | Current capability |
+|---|---|
+| Identity | Supabase email/password auth, confirmation flow, password recovery/update, profile display name, optional Google/GitHub OAuth configuration |
+| Workspaces | Personal workspace provisioning, workspace creation and switching |
+| Permissions | Workspace membership, owner/admin/member/viewer roles, server-checked role changes and audit history |
+| Engagements | Workspace-scoped engagement records with CRUD APIs and RLS |
+| AI planning | DeepSeek-backed planning-only assistant with Quick, Standard and Deep planning depth |
+| Evidence and findings | User-supplied evidence notes and finding records associated with engagements |
+| History | Workspace-scoped Past Runs view |
+| Reporting | Markdown export, printable browser-to-PDF output and SARIF 2.1.0 export |
+| Inventory | Workspace-scoped module records for repositories, domains, perimeter, assets, supply chain, containers, knowledge, integrations, onboarding and PR review notes |
+| Quality | ESLint, production build, authentication/workspace smoke tests and CodeQL workflow |
 
-PROBEFORGE is being built to bring security testing workflows into one integrated workspace.
+## Responsible-use boundary
 
-Instead of constantly switching between terminals, security tools, notes, evidence repositories and reporting platforms, PROBEFORGE aims to provide a unified environment with an AI copilot that understands the investigation.
+The current AI planning endpoints are advisory and documentation-only. They do not scan, probe, exploit, or otherwise interact with submitted targets. A user's authorization confirmation is an attestation; PFORGE does not independently verify legal authority. Plans, reports and findings must not be represented as proof that a live assessment was performed.
 
-The goal is simple:
+The product must not be used against systems without explicit authorization. Any future live assessment engine requires a separate, isolated execution architecture, strong scope enforcement, approval gates, auditability and security review before it is enabled.
 
-**Build a security workstation that helps users investigate, understand, validate and document security weaknesses.**
+## Technology
 
-## What PROBEFORGE Is Being Built To Do
+- Next.js 16 App Router and TypeScript
+- React 19
+- Tailwind CSS
+- Supabase Auth, Postgres, Row Level Security and SSR client
+- DeepSeek API for planning-only AI assistance
+- GitHub Actions, ESLint, production build and CodeQL
 
-| Module     | Purpose                                   |
-| ---------- | ----------------------------------------- |
-| Red Team   | Manage authorized security assessments    |
-| CTF        | Investigate and solve security challenges |
-| Linux Lab  | Work in a real Linux-based environment    |
-| AI Copilot | Analyze output and assist investigations  |
-| Evidence   | Collect and organize technical evidence   |
-| Findings   | Document and validate security findings   |
-| Reports    | Generate structured security reports      |
+## Local development
 
-## Core Modules
+Requirements: Node.js 22 or compatible current LTS, npm, and a dedicated PFORGE Supabase project.
 
-### 01 — Red Team
+1. Change into `frontend`.
+2. Install dependencies with `npm install`.
+3. Copy `.env.example` to `.env.local`.
+4. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`, and the server-side `DEEPSEEK_API_KEY`.
+5. Apply the database migrations in the order listed in [frontend/SUPABASE_SETUP.md](frontend/SUPABASE_SETUP.md).
+6. Run `npm run dev`.
 
-A structured workspace for authorized security assessments.
+Before opening a production deployment, run:
 
-- Engagement management
-- Target and scope management
-- Reconnaissance workflow
-- Attack surface organization
-- Security testing workflow
-- Evidence collection
-- Finding validation
-- Report generation
-
-### 02 — CTF
-
-A dedicated environment for security challenges.
-
-- Challenge management
-- Challenge file handling
-- Investigation workspace
-- Terminal integration
-- Evidence tracking
-- AI-assisted analysis
-
-### 03 — Linux Lab
-
-A real Linux-based security workstation.
-
-- Terminal access
-- Linux utilities
-- Security tooling
-- File management
-- Browser integration
-- Controlled network connectivity
-
-### 04 — AI Security Copilot
-
-An AI assistant designed around the user's current investigation.
-
-- Explain commands and technical output
-- Analyze HTTP responses and files
-- Explain security concepts
-- Assist with troubleshooting
-- Help investigate hypotheses
-- Evaluate evidence supporting findings
-- Assist with technical documentation
-
-### 05 — Evidence & Findings
-
-Keep investigation results organized and traceable.
-
-Evidence may include:
-
-- Terminal output
-- HTTP requests and responses
-- Screenshots
-- Uploaded files
-- API responses
-- Technical notes
-
-Findings are linked to their supporting evidence to make investigations easier to review and validate.
-
-### 06 — Reporting
-
-Generate structured documentation from recorded assessment data.
-
-- Technical findings
-- Penetration testing reports
-- Executive summaries
-- Bug bounty reports
-
----
-
-## Investigation Workflow
-
-```text
-       ENGAGEMENT
-            |
-            v
-          SCOPE
-            |
-            v
-           RECON
-            |
-            v
-      ATTACK SURFACE
-            |
-            v
-          TESTING
-            |
-            v
-         EVIDENCE
-            |
-            v
-       AI ANALYSIS
-            |
-            v
-        VALIDATION
-            |
-            v
-         FINDINGS
-            |
-            v
-          REPORT
+```bash
+npm run lint
+npm run build
+node scripts/auth-workspace-smoke.mjs
 ```
 
-## Technology Stack
+## Supabase setup
 
-| Layer           | Technology                |
-| --------------- | ------------------------- |
-| Frontend        | Next.js                   |
-| Language        | TypeScript                |
-| Styling         | Tailwind CSS              |
-| Backend         | Python                    |
-| API             | FastAPI                   |
-| Database        | PostgreSQL                |
-| ORM             | SQLAlchemy                |
-| Migrations      | Alembic                   |
-| Lab             | Isolated Linux containers |
-| Testing         | Pytest and Playwright     |
-| Version Control | Git and GitHub            |
+See [frontend/SUPABASE_SETUP.md](frontend/SUPABASE_SETUP.md) for environment setup, the ordered SQL migration list, auth URL configuration, OAuth setup and live verification requirements.
 
-*This is the planned technology stack. Implementation choices may evolve during development.*
+Never place Supabase service-role keys, OAuth client secrets or AI provider keys in browser code or commit them to the repository.
 
-## System Architecture
+## Development status
 
-```mermaid
-flowchart TD
-    A["PROBEFORGE Frontend"] --> B["FastAPI Backend"]
-    B --> C["PostgreSQL Database"]
-    B --> D["AI Engine"]
-    B --> E["Evidence Storage"]
-    B --> F["Lab Orchestrator"]
-    F --> G["Isolated Linux Workspace"]
-    G --> H["Terminal and Security Tools"]
-    H --> E
-    D --> I["AI Analysis"]
-    I --> B
-    B --> J["Findings and Reports"]
-```
+PFORGE is under active development. Passing CI confirms the checks executed by GitHub Actions; it does not prove live Supabase signup, email delivery, OAuth, multi-user tenant isolation, or third-party integration setup. Those require live tests with separate accounts and configured provider credentials.
 
-## Development Roadmap
-
-| Component                  | Status      |
-| -------------------------- | ----------- |
-| Product concept and scope  | Complete    |
-| Brand direction            | In progress |
-| Technical architecture     | Planned     |
-| Database implementation    | Planned     |
-| Authentication             | Planned     |
-| Main application interface | Planned     |
-| Red Team workspace         | Planned     |
-| Evidence engine            | Planned     |
-| AI Copilot                 | Planned     |
-| Findings and reporting     | Planned     |
-| CTF workspace              | Planned     |
-| Linux Lab                  | Planned     |
-| Security testing           | Planned     |
-| Deployment                 | Planned     |
-
-## Security & Responsible Use
-
-PROBEFORGE is designed for authorized security testing, legitimate security research and controlled CTF environments.
-
-Users are responsible for ensuring they have permission to test every system, application, network or asset they submit.
-
-The planned architecture includes:
-
-- Engagement scope enforcement
-- Authentication and access controls
-- Isolated Lab environments
-- Audit logging
-- Secure evidence storage
-- Separation between the application backend and Lab execution environments
-
-## Project Status
-
-**PROBEFORGE is currently in its early development and planning stage.**
-
-The features described in this README represent the product vision and planned capabilities. They should not be interpreted as completed or production-ready functionality.
-
-## Contributing
-
-Contribution guidelines will be published as development progresses.
+Features such as real-time live assessment execution, external API key management, webhook delivery, automated repository PR review, email invitations and billing require additional implementation and provider setup. They are not implied by the current planning and record-management features.
 
 ## License
 
-License to be determined.
-
----
-
-<div align="center">
-
-  **PROBEFORGE**
-
-  AI SECURITY COPILOT
-
-  *Investigate. Test. Validate. Document.*
-
-</div>
+See the repository license file for the applicable terms.
