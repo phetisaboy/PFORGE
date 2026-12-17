@@ -329,6 +329,10 @@ function RecordsWorkspace({ view }: { view: string }) {
   const [workspaceId, setWorkspaceId] = useState("");
   const [workspaces, setWorkspaces] = useState<{ id: string; name: string; role: string }[]>([]);
   const [workspaceRole, setWorkspaceRole] = useState("viewer");
+  const [editingId, setEditingId] = useState("");
+  const [editTitle, setEditTitle] = useState("");
+  const [editDetail, setEditDetail] = useState("");
+  const [editStatus, setEditStatus] = useState(config.statuses[0]);
 
   useEffect(() => {
     let cancelled = false;
@@ -476,6 +480,61 @@ function RecordsWorkspace({ view }: { view: string }) {
     setStatus(config.statuses[0]);
   }
 
+  async function updateRecord(event: FormEvent<HTMLFormElement>, id: string) {
+    event.preventDefault();
+    if (!editTitle.trim()) {
+      setMessage("Enter a title before saving changes.");
+      return;
+    }
+
+    if (storageMode === "cloud") {
+      const response = await fetch("/api/module-records", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id,
+          title: editTitle.trim(),
+          detail: editDetail,
+          status: editStatus,
+        }),
+      });
+      const payload = await response.json() as {
+        error?: string;
+        record?: { id: string; title: string; detail: string; status: string; created_at: string };
+      };
+      if (!response.ok || !payload.record) {
+        setMessage(payload.error || "The record could not be updated.");
+        return;
+      }
+      const item = payload.record;
+      setRecords((current) => current.map((record) => record.id === id ? {
+        id: item.id,
+        title: item.title,
+        detail: item.detail,
+        status: item.status,
+        createdAt: item.created_at,
+      } : record));
+      setMessage("Workspace record updated.");
+    } else {
+      const next = records.map((record) => record.id === id ? {
+        ...record,
+        title: editTitle.trim(),
+        detail: editDetail,
+        status: editStatus,
+      } : record);
+      try {
+        localStorage.setItem(RECORD_PREFIX + view, JSON.stringify(next));
+        setRecords(next);
+        setMessage("Browser-only record updated.");
+      } catch {
+        setMessage("Unable to update browser storage.");
+        return;
+      }
+    }
+
+    setEditingId("");
+  }
+
   async function remove(id: string) {
     if (storageMode === "cloud") {
       const response = await fetch(`/api/module-records?id=${encodeURIComponent(id)}`, {
@@ -606,19 +665,67 @@ function RecordsWorkspace({ view }: { view: string }) {
           <div className="mt-4 divide-y divide-white/[0.07]">
             {filtered.map((item) => (
               <article key={item.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0">
-                  <h3 className="font-medium text-white">{item.title}</h3>
-                  <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-400">{item.detail || "No additional notes."}</p>
-                  <p className="mt-2 text-xs text-slate-500">{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Date unavailable"}</p>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">{item.status}</span>
-                  {(workspaceRole === "owner" || workspaceRole === "admin") && (
-                    <button type="button" onClick={() => void remove(item.id)} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-400 hover:text-white">
-                      Delete
-                    </button>
-                  )}
-                </div>
+                {editingId === item.id ? (
+                  <form onSubmit={(event) => void updateRecord(event, item.id)} className="grid min-w-0 flex-1 gap-2">
+                    <input
+                      value={editTitle}
+                      onChange={(event) => setEditTitle(event.target.value)}
+                      maxLength={180}
+                      required
+                      aria-label="Edit record title"
+                      className="min-h-10 rounded-lg border border-white/10 bg-slate-950 px-3 text-sm text-white"
+                    />
+                    <textarea
+                      value={editDetail}
+                      onChange={(event) => setEditDetail(event.target.value)}
+                      maxLength={4000}
+                      rows={3}
+                      aria-label="Edit record details"
+                      className="rounded-lg border border-white/10 bg-slate-950 p-3 text-sm text-white"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <select
+                        value={editStatus}
+                        onChange={(event) => setEditStatus(event.target.value)}
+                        className="min-h-9 rounded-lg border border-white/10 bg-slate-950 px-3 text-xs text-slate-300"
+                      >
+                        {config.statuses.map((option) => <option key={option} value={option}>{option}</option>)}
+                      </select>
+                      <button type="submit" className="rounded-lg bg-neutral-200 px-3 py-2 text-xs font-semibold text-black">Save changes</button>
+                      <button type="button" onClick={() => setEditingId("")} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300">Cancel</button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <div className="min-w-0">
+                      <h3 className="font-medium text-white">{item.title}</h3>
+                      <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-400">{item.detail || "No additional notes."}</p>
+                      <p className="mt-2 text-xs text-slate-500">{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Date unavailable"}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">{item.status}</span>
+                      {(storageMode === "local" || workspaceRole !== "viewer") && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingId(item.id);
+                            setEditTitle(item.title);
+                            setEditDetail(item.detail);
+                            setEditStatus(item.status);
+                          }}
+                          className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-400 hover:text-white"
+                        >
+                          Edit
+                        </button>
+                      )}
+                      {(storageMode === "local" || workspaceRole === "owner" || workspaceRole === "admin") && (
+                        <button type="button" onClick={() => void remove(item.id)} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-400 hover:text-white">
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
               </article>
             ))}
           </div>
