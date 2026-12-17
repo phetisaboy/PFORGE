@@ -28,6 +28,7 @@ Open the SQL Editor in the new PFORGE Supabase project and run these migrations 
 2. `supabase/migrations/202612160002_harden_workspace_privileges.sql`
 3. `supabase/migrations/202612160003_workspace_engagements.sql`
 4. `supabase/migrations/202612170001_workspace_module_records.sql`
+5. `supabase/migrations/202612170002_workspace_creation.sql`
 
 They create profiles, workspaces, workspace memberships, a new-user trigger, baseline RLS policies, restricted client privileges, workspace-scoped engagement records, and workspace-scoped module inventory records. New signups receive a personal workspace. Membership writes are intentionally not exposed to ordinary clients. Engagement records are visible only to workspace members; owners and admins can delete them, while owners, admins, and members can create or update them. The JSON record is capped at 256 KiB.
 
@@ -60,6 +61,7 @@ If a provider is not configured, its button returns a clear sign-in error; email
 The authenticated API currently exposes:
 
 - `GET /api/workspaces` — lists workspaces visible to the signed-in user through RLS.
+- `POST /api/workspaces` — creates a workspace and assigns the signed-in user as owner through a restricted database function.
 - `GET /api/engagements?workspaceId=<uuid>` — lists up to 100 records in a workspace.
 - `POST /api/engagements` — creates a record in a workspace where the user has an editor role.
 - `PATCH /api/engagements` — updates an accessible record.
@@ -70,7 +72,7 @@ The authenticated API currently exposes:
 
 The Pentest Workspace now loads, creates, updates, and deletes engagement records through these endpoints. It also offers an explicit import action for older browser-local pentest records. Legacy imports carry a stable local identifier so retrying an interrupted import does not create duplicate cloud records. The browser backup is cleared only after all imports and a subsequent cloud reload succeed.
 
-The Dashboard and AI Workspace use a shared client hook to read workspace-scoped engagement records. The module inventory views use the authenticated module-records API for repositories, domains, perimeter assets, asset inventory, supply-chain components, containers, knowledge entries, support notes, and PR review records. Module inventory falls back to clearly labelled browser-only storage if the database migration has not been applied or cloud access is unavailable. The module inventory includes a workspace selector when the account belongs to multiple workspaces. Chat history and UI preferences remain browser-local and are not part of the engagement database migration.
+The Dashboard and AI Workspace use a shared client hook to read workspace-scoped engagement records. The module inventory views use the authenticated module-records API for repositories, domains, perimeter assets, asset inventory, supply-chain components, containers, knowledge entries, support notes, and PR review records. Module inventory falls back to clearly labelled browser-only storage if the database migration has not been applied or cloud access is unavailable. The module inventory includes a workspace selector when the account belongs to multiple workspaces. The Settings page includes workspace creation and switching; the active selection is stored in browser local storage and reused by the engagement and inventory views. Chat history and UI preferences remain browser-local and are not part of the engagement database migration.
 
 These endpoints use the signed-in user's Supabase session and database RLS; they do not use a service-role key. Live multi-user isolation tests remain outstanding.
 
@@ -96,4 +98,4 @@ GitHub Actions runs on pushes to `main` and `feature/**` branches and on pull re
 - Unauthenticated requests to the workspace and engagement APIs return HTTP 401.
 - Core security response headers are present.
 
-The CI job uses placeholder public Supabase environment values and does not connect to the real PFORGE database or use credentials. These smoke tests verify the unauthenticated boundary only. They do **not** prove email delivery, signup confirmation, authenticated login, OAuth provider setup, password recovery, profile updates, workspace creation, module-record persistence against the live database, or cross-workspace RLS isolation. Those still require live tests with separate test accounts in the PFORGE Supabase project before production deployment.
+The CI job uses placeholder public Supabase environment values and does not connect to the real PFORGE database or use credentials. These smoke tests verify the unauthenticated boundary only. They do **not** prove email delivery, signup confirmation, authenticated login, OAuth provider setup, password recovery, profile updates, workspace creation against the live database, module-record persistence against the live database, or cross-workspace RLS isolation. Those still require live tests with separate test accounts in the PFORGE Supabase project before production deployment.
