@@ -95,6 +95,36 @@ try {
   );
 
   await check(
+    "Module inventory API rejects unauthenticated reads",
+    fetch(`${origin}/api/module-records?workspaceId=00000000-0000-4000-8000-000000000000&moduleKey=repositories`, {
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Module inventory API rejects unauthenticated writes",
+    fetch(`${origin}/api/module-records`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Workspace creation API rejects unauthenticated requests",
+    fetch(`${origin}/api/workspaces`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Unauthorized workspace" }),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
     "Security response headers are present",
     fetch(`${origin}/login`, { redirect: "manual" }),
     200,
