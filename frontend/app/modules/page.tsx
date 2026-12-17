@@ -24,7 +24,6 @@ type Finding = {
 };
 
 const RECORD_PREFIX = "pforge-module-records-v1-";
-const INTEGRATION_KEY = "pforge-integration-settings-v1";
 const ONBOARDING_KEY = "pforge-onboarding-v1";
 
 const moduleInfo: Record<string, { title: string; description: string }> = {
@@ -92,6 +91,12 @@ const recordConfig: Record<string, {
   detailPlaceholder: string;
   statuses: string[];
 }> = {
+  integrations: {
+    singular: "Integration note",
+    titlePlaceholder: "Provider or integration name",
+    detailPlaceholder: "Record setup status, documentation links and non-secret configuration notes. Never store tokens or secrets here...",
+    statuses: ["Not connected", "Planning", "Configured", "Needs review"],
+  },
   "pr-reviews": {
     singular: "Review record",
     titlePlaceholder: "Pull request or review title",
@@ -148,28 +153,7 @@ const recordConfig: Record<string, {
   },
 };
 
-const providers = [
-  {
-    name: "GitHub",
-    mark: "GH",
-    description: "Source code hosting and repository collaboration.",
-  },
-  {
-    name: "GitLab",
-    mark: "GL",
-    description: "Repository hosting and development workflows.",
-  },
-  {
-    name: "Bitbucket",
-    mark: "BB",
-    description: "Git repository hosting and team collaboration.",
-  },
-  {
-    name: "Azure Repos",
-    mark: "AZ",
-    description: "Source control within Azure DevOps.",
-  },
-];
+
 
 function Panel({ children }: { children: React.ReactNode }) {
   return (
@@ -758,77 +742,6 @@ function RecordsWorkspace({ view }: { view: string }) {
   );
 }
 
-function IntegrationsWorkspace() {
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const [expanded, setExpanded] = useState<string | null>(null);
-
-  /* eslint-disable react-hooks/set-state-in-effect -- Restore saved integration notes from browser storage. */
-  useEffect(() => {
-    try {
-      const value = JSON.parse(localStorage.getItem(INTEGRATION_KEY) || "{}");
-      if (value && typeof value === "object" && !Array.isArray(value)) {
-        setNotes(value as Record<string, string>);
-      }
-    } catch {
-      setNotes({});
-    }
-  }, []);
-  /* eslint-enable react-hooks/set-state-in-effect */
-
-  function saveNote(name: string, value: string) {
-    const next = { ...notes, [name]: value };
-    setNotes(next);
-    try {
-      localStorage.setItem(INTEGRATION_KEY, JSON.stringify(next));
-    } catch {
-      // Keep the current input usable.
-    }
-  }
-
-  return (
-    <div className="space-y-5">
-      <Panel>
-        <h2 className="font-semibold text-white">Source control providers</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-400">
-          Provider setup notes are available. OAuth, credential storage and live repository access are not connected by this interface.
-        </p>
-      </Panel>
-      <div className="grid gap-4 md:grid-cols-2">
-        {providers.map((provider) => (
-          <Panel key={provider.name}>
-            <div className="flex items-center justify-between gap-3">
-              <span className="flex size-11 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] font-bold text-white">{provider.mark}</span>
-              <span className="rounded-full border border-amber-500/20 px-3 py-1 text-xs text-amber-300">Not connected</span>
-            </div>
-            <h3 className="mt-4 font-semibold text-white">{provider.name}</h3>
-            <p className="mt-1 text-sm text-slate-400">{provider.description}</p>
-            <button type="button" onClick={() => setExpanded(expanded === provider.name ? null : provider.name)} className="mt-4 rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-200">
-              {expanded === provider.name ? "Close setup notes" : "Configure"}
-            </button>
-            {expanded === provider.name && (
-              <textarea
-                value={notes[provider.name] || ""}
-                onChange={(event) => saveNote(provider.name, event.target.value)}
-                placeholder="Add provider setup notes..."
-                rows={3}
-                className="mt-3 w-full rounded-lg border border-white/10 bg-slate-950 p-3 text-sm text-white"
-              />
-            )}
-          </Panel>
-        ))}
-      </div>
-      <Panel>
-        <h3 className="font-semibold text-white">Other integration categories</h3>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {["Cloud infrastructure", "Knowledge sources", "Team services"].map((name) => (
-            <span key={name} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-400">{name}</span>
-          ))}
-        </div>
-      </Panel>
-    </div>
-  );
-}
-
 function BillingWorkspace() {
   const metrics = [
     ["Credit balance", "Not connected"],
@@ -916,7 +829,7 @@ function OnboardingWorkspace() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="font-semibold text-white">Workspace setup checklist</h2>
-          <p className="mt-1 text-sm text-slate-400">Track your initial PFORGE setup.</p>
+          <p className="mt-1 text-sm text-slate-400">Track your initial PFORGE setup. This checklist is saved in this browser only.</p>
         </div>
         <span className="text-sm font-semibold text-neutral-300">{completed.length}/{tasks.length}</span>
       </div>
@@ -997,7 +910,6 @@ export default function ModulesPage() {
 
       {view === "issues" && <IssuesWorkspace />}
       {view === "pr-reviews" && <PRReviewsWorkspace />}
-      {view === "integrations" && <IntegrationsWorkspace />}
       {view === "billing" && <BillingWorkspace />}
       {view === "onboarding" && <OnboardingWorkspace />}
       {view === "api" && <ApiWorkspace />}
