@@ -1071,3 +1071,142 @@ body {
 @media(max-width:900px){.pforge-auth-grid{grid-template-columns:minmax(350px,.9fr) minmax(0,1.1fr)}.pforge-auth-form-side{padding-inline:28px}.pforge-auth-visual-top,.pforge-auth-visual-bottom{padding-inline:25px}.pforge-auth-social{grid-template-columns:1fr}}
 @media(max-width:700px){.pforge-auth-grid{display:block}.pforge-auth-form-side{min-height:100dvh;padding:22px 22px 18px}.pforge-auth-form-wrap{max-width:430px;padding:45px 0}.pforge-auth-visual{display:none}.pforge-auth-heading h1{font-size:27px}.pforge-auth-social{grid-template-columns:1fr 1fr}.pforge-auth-footer{font-size:8px}}
 @media(max-width:390px){.pforge-auth-social{grid-template-columns:1fr}.pforge-auth-form-side{padding-inline:17px}}
+
+
+/* PFORGE branded route-loading splash */
+.pforge-splash {
+  position: relative;
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  background: #080808;
+  color: #f5f5f5;
+}
+.pforge-splash-grid {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  opacity: .28;
+  background-image:
+    linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at center, #000 0%, transparent 72%);
+}
+.pforge-splash-content {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 32px;
+  text-align: center;
+}
+.pforge-splash-symbol {
+  position: relative;
+  display: grid;
+  width: 62px;
+  height: 62px;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 17px;
+  background: linear-gradient(145deg, #1b1b1b, #0d0d0d);
+  box-shadow: 0 0 65px rgba(255,255,255,.07), inset 0 1px rgba(255,255,255,.08);
+}
+.pforge-splash-symbol span {
+  font-size: 27px;
+  font-weight: 750;
+  letter-spacing: -.08em;
+}
+.pforge-splash-symbol i {
+  position: absolute;
+  inset: -6px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 21px;
+  animation: pforge-splash-pulse 2s ease-in-out infinite;
+}
+.pforge-splash-brand {
+  margin: 24px 0 0;
+  font-size: 16px;
+  font-weight: 750;
+  letter-spacing: .28em;
+  text-indent: .28em;
+}
+.pforge-splash-caption {
+  margin: 8px 0 0;
+  color: #777;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: .2em;
+}
+.pforge-splash-loader {
+  width: 150px;
+  height: 2px;
+  margin-top: 34px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #242424;
+}
+.pforge-splash-loader span {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: #e5e5e5;
+  animation: pforge-splash-progress 1.35s ease-in-out infinite;
+}
+.pforge-splash-status {
+  margin: 13px 0 0;
+  color: #777;
+  font-size: 10px;
+  letter-spacing: .025em;
+}
+.pforge-splash-dots::after {
+  display: inline-block;
+  width: 16px;
+  content: "...";
+  text-align: left;
+  animation: pforge-splash-dots 1.2s steps(4, end) infinite;
+}
+.pforge-splash-footer {
+  position: absolute;
+  bottom: 30px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #555;
+  font-size: 8px;
+  font-weight: 650;
+  letter-spacing: .16em;
+}
+.pforge-splash-footer i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #666;
+}
+@keyframes pforge-splash-progress {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(360%); }
+}
+@keyframes pforge-splash-pulse {
+  0%, 100% { transform: scale(1); opacity: .45; }
+  50% { transform: scale(1.09); opacity: 1; }
+}
+@keyframes pforge-splash-dots {
+  0% { width: 0; }
+  25% { width: 4px; }
+  50% { width: 8px; }
+  75%, 100% { width: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pforge-splash-symbol i,
+  .pforge-splash-loader span,
+  .pforge-splash-dots::after {
+    animation: none;
+  }
+  .pforge-splash-loader span { width: 100%; }
+}
+@media (max-width: 480px) {
+  .pforge-splash-footer { bottom: 22px; gap: 8px; font-size: 7px; }
+}
