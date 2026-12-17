@@ -85,22 +85,34 @@ export async function POST(request: NextRequest) {
     status,
     ...(typeof legacyLocalId === "string" ? { legacy_local_id: legacyLocalId.trim() } : {}),
   };
-  const query = typeof legacyLocalId === "string"
-    ? supabase.from("module_records").upsert(recordInput, {
-        onConflict: "workspace_id,module_key,legacy_local_id",
-      })
-    : supabase.from("module_records").insert(recordInput);
-  const { data, error } = await query
+  let { data, error } = await supabase
+    .from("module_records")
+    .insert(recordInput)
     .select("id, workspace_id, created_by, module_key, title, detail, status, created_at")
-    .single();
+    .maybeSingle();
+  let alreadyImported = false;
+
+  if (error?.code === "23505" && typeof legacyLocalId === "string") {
+    const existing = await supabase
+      .from("module_records")
+      .select("id, workspace_id, created_by, module_key, title, detail, status, created_at")
+      .eq("workspace_id", workspaceId)
+      .eq("module_key", moduleKey)
+      .eq("legacy_local_id", legacyLocalId.trim())
+      .maybeSingle();
+    data = existing.data;
+    error = existing.error;
+    alreadyImported = !!data && !error;
+  }
 
   if (error) {
     if (error.code === "42501") return errorResponse("You do not have permission to add records to this workspace.", 403);
     return errorResponse("The module record could not be saved.", 500);
   }
+  if (!data) return errorResponse("The module record could not be saved.", 500);
 
   return NextResponse.json({ record: data }, {
-    status: 201,
+    status: alreadyImported ? 200 : 201,
     headers: { "Cache-Control": "private, no-store" },
   });
 }
