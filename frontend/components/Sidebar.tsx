@@ -45,7 +45,8 @@ const groups = [
     items: [
       { name: "Past Runs", href: "/workspace/history", icon: "history", shortcut: "" },
       { name: "Reports", href: "/reports", icon: "file-text", shortcut: "" },
-      { name: "Members", href: "/workspace/members", icon: "users", shortcut: "" }
+      { name: "Members", href: "/workspace/members", icon: "users", shortcut: "" },
+      { name: "Audit Logs", href: "/workspace/audit", icon: "history", shortcut: "" }
     ]
   },
   {
