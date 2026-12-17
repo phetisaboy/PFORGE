@@ -1,0 +1,123 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient, getVerifiedUser } from "@/lib/supabase/server";
+
+const MAX_BODY_LENGTH = 12_000;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MODULE_KEYS = new Set([
+  "pr-reviews", "repositories", "domains", "perimeter",
+  "asset-discovery", "supply-chain", "containers", "knowledge", "support",
+]);
+
+function errorResponse(message: string, status: number) {
+  return NextResponse.json({ error: message }, { status });
+}
+
+function validId(value: unknown): value is string {
+  return typeof value === "string" && UUID_PATTERN.test(value);
+}
+
+function validModuleKey(value: unknown): value is string {
+  return typeof value === "string" && MODULE_KEYS.has(value);
+}
+
+export async function GET(request: NextRequest) {
+  const user = await getVerifiedUser();
+  if (!user) return errorResponse("Authentication required.", 401);
+
+  const workspaceId = request.nextUrl.searchParams.get("workspaceId");
+  const moduleKey = request.nextUrl.searchParams.get("moduleKey");
+  if (!validId(workspaceId)) return errorResponse("A valid workspaceId is required.", 400);
+  if (!validModuleKey(moduleKey)) return errorResponse("A valid moduleKey is required.", 400);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("module_records")
+    .select("id, workspace_id, created_by, module_key, title, detail, status, created_at")
+    .eq("workspace_id", workspaceId)
+    .eq("module_key", moduleKey)
+    .order("created_at", { ascending: false })
+    .limit(250);
+
+  if (error) return errorResponse("Module records could not be loaded.", 500);
+
+  return NextResponse.json({ records: data ?? [] }, {
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const user = await getVerifiedUser();
+  if (!user) return errorResponse("Authentication required.", 401);
+
+  const raw = await request.text();
+  if (raw.length > MAX_BODY_LENGTH) return errorResponse("Request is too large.", 413);
+
+  let body: unknown;
+  try { body = JSON.parse(raw); } catch { return errorResponse("Invalid JSON request.", 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return errorResponse("A JSON object is required.", 400);
+  }
+
+  const input = body as Record<string, unknown>;
+  const workspaceId = input.workspaceId;
+  const moduleKey = input.moduleKey;
+  const title = typeof input.title === "string" ? input.title.trim() : "";
+  const detail = typeof input.detail === "string" ? input.detail : "";
+  const status = typeof input.status === "string" ? input.status.trim() : "";
+
+  if (!validId(workspaceId)) return errorResponse("A valid workspaceId is required.", 400);
+  if (!validModuleKey(moduleKey)) return errorResponse("A valid moduleKey is required.", 400);
+  if (!title || title.length > 180) return errorResponse("Title must be between 1 and 180 characters.", 400);
+  if (detail.length > 4000) return errorResponse("Details must be 4,000 characters or fewer.", 400);
+  if (!status || status.length > 80) return errorResponse("A valid status is required.", 400);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("module_records")
+    .insert({
+      workspace_id: workspaceId,
+      created_by: user.id,
+      module_key: moduleKey,
+      title,
+      detail,
+      status,
+    })
+    .select("id, workspace_id, created_by, module_key, title, detail, status, created_at")
+    .single();
+
+  if (error) {
+    if (error.code === "42501") return errorResponse("You do not have permission to add records to this workspace.", 403);
+    return errorResponse("The module record could not be saved.", 500);
+  }
+
+  return NextResponse.json({ record: data }, {
+    status: 201,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+
+export async function DELETE(request: NextRequest) {
+  const user = await getVerifiedUser();
+  if (!user) return errorResponse("Authentication required.", 401);
+
+  const id = request.nextUrl.searchParams.get("id");
+  if (!validId(id)) return errorResponse("A valid record id is required.", 400);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("module_records")
+    .delete()
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    if (error.code === "42501") return errorResponse("Only workspace owners and admins can delete module records.", 403);
+    return errorResponse("The module record could not be deleted.", 500);
+  }
+  if (!data) return errorResponse("Record not found or not accessible.", 404);
+
+  return NextResponse.json({ deleted: true, id: data.id }, {
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
