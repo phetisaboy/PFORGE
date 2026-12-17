@@ -1,37 +1,26 @@
 -- Workspace member roster, scoped profile visibility, and audited role changes.
 -- Apply after 202612170005_module_record_legacy_import.sql.
 
-create or replace function public.shares_workspace_with(target_user_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
+drop policy if exists "Workspace members can read shared member profiles" on public.profiles;
+create policy "Workspace members can read shared member profiles"
+on public.profiles for select to authenticated
+using (
+  id = (select auth.uid())
+  or exists (
     select 1
     from public.workspace_members mine
     join public.workspace_members theirs
       on theirs.workspace_id = mine.workspace_id
     where mine.user_id = (select auth.uid())
-      and theirs.user_id = target_user_id
-  );
-$$;
-
-revoke all privileges on function public.shares_workspace_with(uuid)
-  from public, anon, authenticated;
-grant execute on function public.shares_workspace_with(uuid) to authenticated;
-
-drop policy if exists "Workspace members can read shared member profiles" on public.profiles;
-create policy "Workspace members can read shared member profiles"
-on public.profiles for select to authenticated
-using (id = (select auth.uid()) or public.shares_workspace_with(id));
+      and theirs.user_id = public.profiles.id
+  )
+);
 
 create table if not exists public.workspace_member_audit (
   id bigint generated always as identity primary key,
   workspace_id uuid not null references public.workspaces(id) on delete cascade,
-  actor_user_id uuid not null references auth.users(id) on delete restrict,
-  target_user_id uuid not null references auth.users(id) on delete restrict,
+  actor_user_id uuid not null,
+  target_user_id uuid not null,
   previous_role text not null check (previous_role in ('owner', 'admin', 'member', 'viewer')),
   new_role text not null check (new_role in ('owner', 'admin', 'member', 'viewer')),
   created_at timestamptz not null default now()
