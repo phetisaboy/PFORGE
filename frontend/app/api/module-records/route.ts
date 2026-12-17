@@ -64,6 +64,10 @@ export async function POST(request: NextRequest) {
   const title = typeof input.title === "string" ? input.title.trim() : "";
   const detail = typeof input.detail === "string" ? input.detail : "";
   const status = typeof input.status === "string" ? input.status.trim() : "";
+  const legacyLocalId = input.legacyLocalId;
+  if (legacyLocalId !== undefined && (typeof legacyLocalId !== "string" || !legacyLocalId.trim() || legacyLocalId.length > 120)) {
+    return errorResponse("A valid legacyLocalId is required when supplied.", 400);
+  }
 
   if (!validId(workspaceId)) return errorResponse("A valid workspaceId is required.", 400);
   if (!validModuleKey(moduleKey)) return errorResponse("A valid moduleKey is required.", 400);
@@ -72,16 +76,21 @@ export async function POST(request: NextRequest) {
   if (!status || status.length > 80) return errorResponse("A valid status is required.", 400);
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("module_records")
-    .insert({
-      workspace_id: workspaceId,
-      created_by: user.id,
-      module_key: moduleKey,
-      title,
-      detail,
-      status,
-    })
+  const recordInput = {
+    workspace_id: workspaceId,
+    created_by: user.id,
+    module_key: moduleKey,
+    title,
+    detail,
+    status,
+    ...(typeof legacyLocalId === "string" ? { legacy_local_id: legacyLocalId.trim() } : {}),
+  };
+  const query = typeof legacyLocalId === "string"
+    ? supabase.from("module_records").upsert(recordInput, {
+        onConflict: "workspace_id,module_key,legacy_local_id",
+      })
+    : supabase.from("module_records").insert(recordInput);
+  const { data, error } = await query
     .select("id, workspace_id, created_by, module_key, title, detail, status, created_at")
     .single();
 
