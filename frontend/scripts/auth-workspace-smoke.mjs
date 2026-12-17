@@ -64,7 +64,8 @@ try {
     307,
     (response) => {
       const location = response.headers.get("location") || "";
-      if (!location.startsWith("/login")) {
+      const redirectedPath = new URL(location, origin).pathname;
+      if (redirectedPath !== "/login") {
         throw new Error(`Protected dashboard redirected to unexpected location: ${location}`);
       }
     },
