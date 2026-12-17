@@ -44,7 +44,7 @@ export default function WorkspaceFrame({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [mobileMenuOpen]);
+  }, [mobileMenuOpen, isAuthPage]);
 
   useEffect(() => {
     if (isAuthPage) return;
@@ -52,7 +52,7 @@ export default function WorkspaceFrame({
       workspaceRef.current.scrollTop = 0;
     }
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  }, [pathname]);
+  }, [pathname, isAuthPage]);
 
   if (isAuthPage) {
     return <div className="min-h-dvh w-full overflow-y-auto bg-[#080808]">{children}</div>;
