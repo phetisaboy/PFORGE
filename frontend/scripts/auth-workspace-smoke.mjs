@@ -124,7 +124,26 @@ try {
     401,
   );
 
+
   await check(
+    "Workspace member API rejects unauthenticated reads",
+    fetch(`${origin}/api/workspace-members?workspaceId=00000000-0000-4000-8000-000000000000`, {
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Workspace member API rejects unauthenticated role changes",
+    fetch(`${origin}/api/workspace-members`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+\n  await check(
     "Workspace creation API rejects unauthenticated requests",
     fetch(`${origin}/api/workspaces`, {
       method: "POST",
