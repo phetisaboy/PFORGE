@@ -327,7 +327,8 @@ function RecordsWorkspace({ view }: { view: string }) {
   const [message, setMessage] = useState("");
   const [storageMode, setStorageMode] = useState<"loading" | "cloud" | "local">("loading");
   const [workspaceId, setWorkspaceId] = useState("");
-  const [workspaces, setWorkspaces] = useState<{ id: string; name: string }[]>([]);
+  const [workspaces, setWorkspaces] = useState<{ id: string; name: string; role: string }[]>([]);
+  const [workspaceRole, setWorkspaceRole] = useState("viewer");
 
   useEffect(() => {
     let cancelled = false;
@@ -337,7 +338,7 @@ function RecordsWorkspace({ view }: { view: string }) {
         const workspaceResponse = await fetch("/api/workspaces", { cache: "no-store" });
         const workspacePayload = await workspaceResponse.json() as {
           error?: string;
-          workspaces?: { id: string; name: string }[];
+          workspaces?: { id: string; name: string; role: string }[];
         };
         if (!workspaceResponse.ok) {
           throw new Error(workspacePayload.error || "Workspace access is unavailable.");
@@ -378,6 +379,7 @@ function RecordsWorkspace({ view }: { view: string }) {
 
         if (cancelled) return;
         setWorkspaceId(selectedWorkspace.id);
+        setWorkspaceRole(selectedWorkspace.role);
         setRecords((payload.records || []).map((item) => ({
           id: item.id,
           title: item.title,
@@ -526,6 +528,8 @@ function RecordsWorkspace({ view }: { view: string }) {
                   setStorageMode("loading");
                   setRecords([]);
                   localStorage.setItem("pforge-active-workspace-v1", event.target.value);
+                  const nextWorkspace = workspaces.find((item) => item.id === event.target.value);
+                  setWorkspaceRole(nextWorkspace?.role || "viewer");
                   setWorkspaceId(event.target.value);
                 }}
                 className="max-w-40 rounded-lg border border-white/10 bg-slate-950 px-2 py-1.5 text-xs text-slate-300"
@@ -609,9 +613,11 @@ function RecordsWorkspace({ view }: { view: string }) {
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">{item.status}</span>
-                  <button type="button" onClick={() => void remove(item.id)} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-400 hover:text-white">
-                    Delete
-                  </button>
+                  {(workspaceRole === "owner" || workspaceRole === "admin") && (
+                    <button type="button" onClick={() => void remove(item.id)} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-400 hover:text-white">
+                      Delete
+                    </button>
+                  )}
                 </div>
               </article>
             ))}
