@@ -41,6 +41,19 @@ In Authentication -> URL Configuration:
 
 Enable email confirmation. Do not disable it for production.
 
+
+## 4.1 Configure optional Google and GitHub sign-in
+
+The login page offers Google and GitHub OAuth buttons. Each provider must be configured before its button can complete sign-in:
+
+1. In Supabase, open Authentication -> Sign In / Providers.
+2. Enable Google and/or GitHub and enter the provider credentials from the corresponding developer console.
+3. In each provider's OAuth application settings, use the Supabase callback URL shown in that provider's Supabase configuration panel (it is not the PFORGE `/auth/callback` URL).
+4. In Supabase Authentication -> URL Configuration, keep `http://localhost:3000/auth/callback` in the allowed Redirect URLs.
+5. Configure the production callback and site URLs when deployment is authorized.
+
+If a provider is not configured, its button returns a clear sign-in error; email/password sign-in remains available. Never commit OAuth client secrets.
+
 ## 5. Workspace API foundation
 
 The authenticated API currently exposes:
