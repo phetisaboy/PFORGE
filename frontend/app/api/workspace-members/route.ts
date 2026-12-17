@@ -41,6 +41,27 @@ export async function GET(request: NextRequest) {
   const currentMembership = (memberships ?? []).find((member) => member.user_id === user.id);
   if (!currentMembership) return errorResponse("Workspace not found or not accessible.", 404);
 
+  let auditEntries: Array<{
+    id: number;
+    actor_user_id: string;
+    target_user_id: string;
+    previous_role: string;
+    new_role: string;
+    created_at: string;
+  }> = [];
+
+  if (currentMembership.role === "owner" || currentMembership.role === "admin") {
+    const { data: auditData, error: auditError } = await supabase
+      .from("workspace_member_audit")
+      .select("id, actor_user_id, target_user_id, previous_role, new_role, created_at")
+      .eq("workspace_id", workspaceId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    if (auditError) return errorResponse("Workspace role audit history could not be loaded.", 500);
+    auditEntries = auditData ?? [];
+  }
+
   return NextResponse.json({
     currentUserId: user.id,
     currentRole: currentMembership?.role ?? null,
@@ -49,6 +70,14 @@ export async function GET(request: NextRequest) {
       displayName: names.get(member.user_id) || "Workspace member",
       role: member.role,
       joinedAt: member.created_at,
+    })),
+    audit: auditEntries.map((entry) => ({
+      id: entry.id,
+      actor: names.get(entry.actor_user_id) || "Workspace administrator",
+      target: names.get(entry.target_user_id) || "Workspace member",
+      previousRole: entry.previous_role,
+      newRole: entry.new_role,
+      createdAt: entry.created_at,
     })),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
