@@ -4,7 +4,7 @@ import { createClient, getVerifiedUser } from "@/lib/supabase/server";
 const MAX_BODY_LENGTH = 12_000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MODULE_KEYS = new Set([
-  "pr-reviews", "repositories", "domains", "perimeter",
+  "pr-reviews", "integrations", "repositories", "domains", "perimeter",
   "asset-discovery", "supply-chain", "containers", "knowledge", "support",
 ]);
 
