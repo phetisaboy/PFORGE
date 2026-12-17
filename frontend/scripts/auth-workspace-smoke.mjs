@@ -114,6 +114,17 @@ try {
   );
 
   await check(
+    "Module inventory API rejects unauthenticated updates",
+    fetch(`${origin}/api/module-records`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
     "Workspace creation API rejects unauthenticated requests",
     fetch(`${origin}/api/workspaces`, {
       method: "POST",
