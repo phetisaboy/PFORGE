@@ -349,9 +349,14 @@ function RecordsWorkspace({ view }: { view: string }) {
         if (!availableWorkspaces.length) throw new Error("No workspace is available for this account.");
         setWorkspaces(availableWorkspaces);
 
-        const selectedWorkspace = availableWorkspaces.find((item) => item.id === workspaceId);
-        if (!selectedWorkspace) {
-          setWorkspaceId(availableWorkspaces[0].id);
+        const preferredWorkspaceId = localStorage.getItem("pforge-active-workspace-v1");
+        const selectedWorkspace =
+          availableWorkspaces.find((item) => item.id === workspaceId) ||
+          availableWorkspaces.find((item) => item.id === preferredWorkspaceId) ||
+          availableWorkspaces[0];
+        if (selectedWorkspace.id !== workspaceId) {
+          setWorkspaceId(selectedWorkspace.id);
+          localStorage.setItem("pforge-active-workspace-v1", selectedWorkspace.id);
           return;
         }
 
@@ -523,6 +528,7 @@ function RecordsWorkspace({ view }: { view: string }) {
                 onChange={(event) => {
                   setStorageMode("loading");
                   setRecords([]);
+                  localStorage.setItem("pforge-active-workspace-v1", event.target.value);
                   setWorkspaceId(event.target.value);
                 }}
                 className="max-w-40 rounded-lg border border-white/10 bg-slate-950 px-2 py-1.5 text-xs text-slate-300"
