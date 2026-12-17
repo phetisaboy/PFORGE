@@ -21,9 +21,31 @@ export async function GET() {
     );
   }
 
-  // Row-level security limits this result to workspaces the signed-in user belongs to.
+  const { data: memberships, error: membershipError } = await supabase
+    .from("workspace_members")
+    .select("workspace_id, role")
+    .eq("user_id", user.id);
+
+  if (membershipError) {
+    return NextResponse.json(
+      { error: "Workspace permissions could not be loaded." },
+      { status: 500 }
+    );
+  }
+
+  const roles = new Map((memberships ?? []).map((membership) => [
+    membership.workspace_id,
+    membership.role,
+  ]));
+
+  // RLS limits workspaces and memberships to the signed-in user's access.
   return NextResponse.json(
-    { workspaces: data ?? [] },
+    {
+      workspaces: (data ?? []).map((workspace) => ({
+        ...workspace,
+        role: roles.get(workspace.id) ?? "viewer",
+      })),
+    },
     { headers: { "Cache-Control": "private, no-store" } }
   );
 }
