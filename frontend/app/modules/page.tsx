@@ -325,25 +325,76 @@ function RecordsWorkspace({ view }: { view: string }) {
   const [status, setStatus] = useState(config.statuses[0]);
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState("");
+  const [storageMode, setStorageMode] = useState<"loading" | "cloud" | "local">("loading");
+  const [workspaceId, setWorkspaceId] = useState("");
 
-  /* eslint-disable react-hooks/set-state-in-effect -- Load the selected local workspace view after hydration. */
   useEffect(() => {
-    try {
-      const value = JSON.parse(
-        localStorage.getItem(RECORD_PREFIX + view) || "[]"
-      );
-      setRecords(Array.isArray(value) ? value as WorkspaceRecord[] : []);
-    } catch {
-      setRecords([]);
+    let cancelled = false;
+
+    async function loadRecords() {
+      try {
+        const workspaceResponse = await fetch("/api/workspaces", { cache: "no-store" });
+        const workspacePayload = await workspaceResponse.json() as {
+          error?: string;
+          workspaces?: { id: string; name: string }[];
+        };
+        if (!workspaceResponse.ok) {
+          throw new Error(workspacePayload.error || "Workspace access is unavailable.");
+        }
+
+        const selectedWorkspace = workspacePayload.workspaces?.[0];
+        if (!selectedWorkspace) throw new Error("No workspace is available for this account.");
+
+        const response = await fetch(
+          `/api/module-records?workspaceId=${encodeURIComponent(selectedWorkspace.id)}&moduleKey=${encodeURIComponent(view)}`,
+          { cache: "no-store" }
+        );
+        const payload = await response.json() as {
+          error?: string;
+          records?: {
+            id: string;
+            title: string;
+            detail: string;
+            status: string;
+            created_at: string;
+          }[];
+        };
+        if (!response.ok) throw new Error(payload.error || "Cloud records are unavailable.");
+
+        if (cancelled) return;
+        setWorkspaceId(selectedWorkspace.id);
+        setRecords((payload.records || []).map((item) => ({
+          id: item.id,
+          title: item.title,
+          detail: item.detail,
+          status: item.status,
+          createdAt: item.created_at,
+        })));
+        setStorageMode("cloud");
+        setMessage("");
+      } catch (error) {
+        if (cancelled) return;
+        try {
+          const value = JSON.parse(localStorage.getItem(RECORD_PREFIX + view) || "[]");
+          setRecords(Array.isArray(value) ? value as WorkspaceRecord[] : []);
+        } catch {
+          setRecords([]);
+        }
+        setStorageMode("local");
+        setMessage(error instanceof Error
+          ? `${error.message} Showing browser-only records until cloud storage is configured.`
+          : "Cloud storage is unavailable. Showing browser-only records.");
+      }
     }
+
     setTitle("");
     setDetail("");
     setStatus(config.statuses[0]);
-    setMessage("");
+    void loadRecords();
+    return () => { cancelled = true; };
   }, [view, config.statuses]);
-  /* eslint-enable react-hooks/set-state-in-effect */
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!title.trim()) {
@@ -351,34 +402,86 @@ function RecordsWorkspace({ view }: { view: string }) {
       return;
     }
 
-    const next: WorkspaceRecord[] = [
-      {
-        id: `${Date.now()}-${records.length}`,
-        title: title.trim(),
-        detail: detail.trim(),
-        status,
-        createdAt: new Date().toISOString(),
-      },
-      ...records,
-    ];
-
-    try {
-      localStorage.setItem(RECORD_PREFIX + view, JSON.stringify(next));
-      setRecords(next);
-      setTitle("");
-      setDetail("");
-      setStatus(config.statuses[0]);
-      setMessage("Record saved in this browser.");
-    } catch {
-      setMessage("Unable to save. Check browser storage availability.");
+    if (storageMode === "loading") {
+      setMessage("Wait until the workspace has finished loading.");
+      return;
     }
+
+    if (storageMode === "cloud") {
+      const response = await fetch("/api/module-records", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          workspaceId,
+          moduleKey: view,
+          title: title.trim(),
+          detail: detail.trim(),
+          status,
+        }),
+      });
+      const payload = await response.json() as {
+        error?: string;
+        record?: { id: string; title: string; detail: string; status: string; created_at: string };
+      };
+      if (!response.ok || !payload.record) {
+        setMessage(payload.error || "The record could not be saved to the workspace.");
+        return;
+      }
+      const item = payload.record;
+      setRecords((current) => [{
+        id: item.id,
+        title: item.title,
+        detail: item.detail,
+        status: item.status,
+        createdAt: item.created_at,
+      }, ...current]);
+      setMessage("Record saved to your cloud workspace.");
+    } else {
+      const next: WorkspaceRecord[] = [
+        {
+          id: `${Date.now()}-${records.length}`,
+          title: title.trim(),
+          detail: detail.trim(),
+          status,
+          createdAt: new Date().toISOString(),
+        },
+        ...records,
+      ];
+      try {
+        localStorage.setItem(RECORD_PREFIX + view, JSON.stringify(next));
+        setRecords(next);
+        setMessage("Record saved in this browser only.");
+      } catch {
+        setMessage("Unable to save. Check browser storage availability.");
+        return;
+      }
+    }
+
+    setTitle("");
+    setDetail("");
+    setStatus(config.statuses[0]);
   }
 
-  function remove(id: string) {
+  async function remove(id: string) {
+    if (storageMode === "cloud") {
+      const response = await fetch(`/api/module-records?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      const payload = await response.json() as { error?: string };
+      if (!response.ok) {
+        setMessage(payload.error || "The record could not be deleted.");
+        return;
+      }
+      setRecords((current) => current.filter((item) => item.id !== id));
+      setMessage("Record deleted from the workspace.");
+      return;
+    }
+
     const next = records.filter((item) => item.id !== id);
     try {
       localStorage.setItem(RECORD_PREFIX + view, JSON.stringify(next));
       setRecords(next);
+      setMessage("Browser-only record deleted.");
     } catch {
       setMessage("Unable to update browser storage.");
     }
@@ -394,9 +497,21 @@ function RecordsWorkspace({ view }: { view: string }) {
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="font-semibold text-white">Add {config.singular}</h2>
-            <p className="mt-1 text-sm text-slate-400">Create a workspace record. Records are stored locally in this browser.</p>
+            <p className="mt-1 text-sm text-slate-400">
+              {storageMode === "cloud"
+                ? "Records are saved to the selected cloud workspace."
+                : storageMode === "local"
+                  ? "Cloud storage is unavailable; these records stay in this browser."
+                  : "Connecting to your workspace..."}
+            </p>
           </div>
-          <span className="rounded-full border border-amber-500/20 bg-amber-500/[0.07] px-3 py-1 text-xs text-amber-300">Local records</span>
+          <span className={`rounded-full border px-3 py-1 text-xs ${
+            storageMode === "cloud"
+              ? "border-emerald-500/20 bg-emerald-500/[0.07] text-emerald-300"
+              : "border-amber-500/20 bg-amber-500/[0.07] text-amber-300"
+          }`}>
+            {storageMode === "cloud" ? "Cloud synced" : storageMode === "loading" ? "Connecting" : "Browser only"}
+          </span>
         </div>
 
         <form onSubmit={save} className="mt-5 space-y-3">
@@ -405,7 +520,9 @@ function RecordsWorkspace({ view }: { view: string }) {
             onChange={(event) => setTitle(event.target.value)}
             placeholder={config.titlePlaceholder}
             maxLength={180}
-            className="min-h-11 w-full rounded-lg border border-white/10 bg-slate-950 px-4 text-sm text-white outline-none focus:border-neutral-400/50"
+            required
+            disabled={storageMode === "loading"}
+            className="min-h-11 w-full rounded-lg border border-white/10 bg-slate-950 px-4 text-sm text-white outline-none focus:border-neutral-400/50 disabled:opacity-50"
           />
           <textarea
             value={detail}
@@ -413,7 +530,8 @@ function RecordsWorkspace({ view }: { view: string }) {
             placeholder={config.detailPlaceholder}
             rows={3}
             maxLength={4000}
-            className="w-full rounded-lg border border-white/10 bg-slate-950 p-3 text-sm text-white outline-none focus:border-neutral-400/50"
+            disabled={storageMode === "loading"}
+            className="w-full rounded-lg border border-white/10 bg-slate-950 p-3 text-sm text-white outline-none focus:border-neutral-400/50 disabled:opacity-50"
           />
           <div className="flex flex-wrap gap-3">
             <select
@@ -423,11 +541,11 @@ function RecordsWorkspace({ view }: { view: string }) {
             >
               {config.statuses.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
-            <button type="submit" className="rounded-lg bg-neutral-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-neutral-500">
+            <button type="submit" disabled={storageMode === "loading"} className="rounded-lg bg-neutral-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-neutral-500 disabled:cursor-not-allowed disabled:opacity-50">
               Save record
             </button>
           </div>
-          {message && <p role="status" className="text-xs text-slate-400">{message}</p>}
+          {message && <p role="status" aria-live="polite" className="text-xs text-slate-400">{message}</p>}
         </form>
       </Panel>
 
@@ -445,7 +563,9 @@ function RecordsWorkspace({ view }: { view: string }) {
           />
         </div>
 
-        {filtered.length === 0 ? (
+        {storageMode === "loading" ? (
+          <p className="py-8 text-center text-sm text-slate-400">Loading workspace records...</p>
+        ) : filtered.length === 0 ? (
           <EmptyState title="No records yet" description="Add a record above to start organizing this workspace." />
         ) : (
           <div className="mt-4 divide-y divide-white/[0.07]">
@@ -454,11 +574,11 @@ function RecordsWorkspace({ view }: { view: string }) {
                 <div className="min-w-0">
                   <h3 className="font-medium text-white">{item.title}</h3>
                   <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-400">{item.detail || "No additional notes."}</p>
-                  <p className="mt-2 text-xs text-slate-500">{new Date(item.createdAt).toLocaleString()}</p>
+                  <p className="mt-2 text-xs text-slate-500">{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Date unavailable"}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">{item.status}</span>
-                  <button type="button" onClick={() => remove(item.id)} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-400 hover:text-white">
+                  <button type="button" onClick={() => void remove(item.id)} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-400 hover:text-white">
                     Delete
                   </button>
                 </div>
