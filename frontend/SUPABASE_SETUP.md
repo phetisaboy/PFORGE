@@ -31,7 +31,8 @@ Open the SQL Editor in the new PFORGE Supabase project and run these migrations 
 5. `supabase/migrations/202612170002_workspace_creation.sql`
 6. `supabase/migrations/202612170003_workspace_integrations.sql`
 7. `supabase/migrations/202612170004_workspace_onboarding.sql`
-8. `supabase/migrations/202612170005_module_record_legacy_import.sql`\n9. `supabase/migrations/202612170006_workspace_member_management.sql`
+8. `supabase/migrations/202612170005_module_record_legacy_import.sql`
+9. `supabase/migrations/202612170006_workspace_member_management.sql`
 
 They create profiles, workspaces, workspace memberships, a new-user trigger, baseline RLS policies, restricted client privileges, workspace-scoped engagement records, workspace-scoped module inventory records, integration setup notes, shared onboarding checklist progress, idempotent legacy-record import identifiers, workspace member profile visibility, and audited role management. New signups receive a personal workspace. Membership writes are intentionally not exposed to ordinary clients. Workspace owners can assign admin, member, and viewer roles; admins can assign member and viewer roles. The owner role cannot be changed through the member-management workflow, and each role change is written to `workspace_member_audit`. Engagement records are visible only to workspace members; owners and admins can delete them, while owners, admins, and members can create or update them. The JSON record is capped at 256 KiB.
 
