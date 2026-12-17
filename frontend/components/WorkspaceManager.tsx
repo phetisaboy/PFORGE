@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 type Workspace = { id: string; name: string };
 
@@ -14,7 +14,7 @@ export default function WorkspaceManager() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  async function loadWorkspaces() {
+  const loadWorkspaces = useCallback(async () => {
     setLoading(true);
     try {
       const response = await fetch("/api/workspaces", { cache: "no-store" });
@@ -37,11 +37,11 @@ export default function WorkspaceManager() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     void loadWorkspaces();
-  }, []);
+  }, [loadWorkspaces]);
 
   async function createWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
