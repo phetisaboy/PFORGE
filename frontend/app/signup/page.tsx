@@ -12,7 +12,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
         <p>Your account will receive its own private workspace.</p>
       </div>
 
-      {error && <p role="alert" className="pforge-auth-alert">We couldn't create your account. Check your details and use a password with at least 12 characters.</p>}
+      {error && <p role="alert" className="pforge-auth-alert">We couldn&apos;t create your account. Check your details and use a password with at least 12 characters.</p>}
       {success && <p role="status" className="pforge-auth-success">Account request received. Check your inbox for the email confirmation link.</p>}
 
       <form action={signUp} className="pforge-auth-fields">
