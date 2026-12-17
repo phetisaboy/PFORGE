@@ -20,7 +20,8 @@ The active application is a Next.js App Router application using TypeScript, Rea
 | AI planning | DeepSeek-backed planning-only assistant with Quick, Standard and Deep planning depth |
 | Evidence and findings | User-supplied evidence notes and finding records associated with engagements |
 | History | Workspace-scoped Past Runs view |
-| Reporting | Markdown export, printable browser-to-PDF output and SARIF 2.1.0 export |\n| Audit | Owner/admin-only metadata audit trail for engagement, inventory and membership changes |
+| Reporting | Markdown export, printable browser-to-PDF output and SARIF 2.1.0 export |
+| Audit | Owner/admin-only metadata audit trail for engagement, inventory and membership changes |
 | Inventory | Workspace-scoped module records for repositories, domains, perimeter, assets, supply chain, containers, knowledge, integrations, onboarding and PR review notes |
 | Quality | ESLint, production build, authentication/workspace smoke tests and CodeQL workflow |
 
