@@ -55,7 +55,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <button type="submit" className="pforge-auth-submit">Continue with email <span aria-hidden="true">→</span></button>
       </form>
 
-      <p className="pforge-auth-switch">Don't have an account? <Link href="/signup">Sign up</Link></p>
+      <p className="pforge-auth-switch">Don&apos;t have an account? <Link href="/signup">Sign up</Link></p>
     </AuthShell>
   );
 }
