@@ -143,6 +143,80 @@ export default function WorkspaceHistory({ mode }: { mode: "history" | "reports"
     return searchable.includes(query.toLowerCase()) && (status === "All statuses" || record.status === status);
   }), [records, query, status]);
 
+  function downloadSarif(record: Engagement) {
+    const findings = Array.isArray(record.data?.findings) ? record.data.findings : [];
+    const severityLevel = (severity: unknown) => {
+      const value = typeof severity === "string" ? severity.toLowerCase() : "";
+      if (value === "critical" || value === "high") return "error";
+      if (value === "medium") return "warning";
+      return "note";
+    };
+    const ruleId = (title: unknown, index: number) => {
+      const slug = typeof title === "string"
+        ? title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60)
+        : "";
+      return slug || `pforge-finding-${index + 1}`;
+    };
+    const rules = new Map<string, { id: string; shortDescription: { text: string } }>();
+    const results = findings.flatMap((entry, index) => {
+      const item = entry && typeof entry === "object" ? entry as Record<string, unknown> : {};
+      const title = textValue(item.title, "Untitled finding");
+      const id = ruleId(title, index);
+      if (!rules.has(id)) rules.set(id, { id, shortDescription: { text: title } });
+      return [{
+        ruleId: id,
+        level: severityLevel(item.severity),
+        message: { text: textValue(item.description, title) },
+        properties: {
+          severity: textValue(item.severity, "Unclassified"),
+          evidence: textValue(item.evidence, ""),
+          recommendation: textValue(item.recommendation, ""),
+          provenance: "User-supplied PFORGE engagement record; not independently validated",
+        },
+      }];
+    });
+    const sarif = {
+      $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+      version: "2.1.0",
+      runs: [{
+        tool: { driver: { name: "PFORGE", rules: Array.from(rules.values()) } },
+        results,
+        properties: {
+          engagement: record.name,
+          status: record.status,
+          generatedAt: new Date().toISOString(),
+          validationNotice: "Findings are user-supplied records and have not been independently verified by PFORGE.",
+        },
+      }],
+    };
+    const blob = new Blob([JSON.stringify(sarif, null, 2)], { type: "application/sarif+json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    const safeName = record.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "assessment";
+    anchor.href = url;
+    anchor.download = `pforge-${safeName}.sarif`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    setNotice("SARIF export downloaded. Findings retain their user-supplied, unverified provenance.");
+  }
+
+  function printReport(record: Engagement) {
+    const popup = window.open("", "_blank");
+    if (!popup) {
+      setError("The report window was blocked. Allow pop-ups for this site and try again.");
+      return;
+    }
+    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[character] || character);
+    const report = escapeHtml(makeReport(record));
+    popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>PFORGE Report - ${escapeHtml(record.name)}</title><style>body{font:14px/1.65 system-ui,sans-serif;color:#111;margin:36px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}@media print{body{margin:18mm}}</style></head><body><pre>${report}</pre><script>window.addEventListener("load",()=>window.print())<\/script></body></html>`);
+    popup.document.close();
+    setNotice("Printable report opened. Use the browser print dialog to save it as PDF.");
+  }
+
   function download(record: Engagement) {
     const blob = new Blob([makeReport(record)], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -201,7 +275,13 @@ export default function WorkspaceHistory({ mode }: { mode: "history" | "reports"
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">{record.status}</span>
-                    {mode === "reports" && <button type="button" onClick={() => download(record)} className="min-h-9 rounded-lg bg-neutral-300 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-white">Export report</button>}
+                    {mode === "reports" && (
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => download(record)} className="min-h-9 rounded-lg bg-neutral-300 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-white">Export Markdown</button>
+                        <button type="button" onClick={() => printReport(record)} className="min-h-9 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200 hover:bg-white/5">Print / PDF</button>
+                        <button type="button" onClick={() => downloadSarif(record)} className="min-h-9 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200 hover:bg-white/5">Export SARIF</button>
+                      </div>
+                    )}
                   </div>
                 </article>
               ))}
