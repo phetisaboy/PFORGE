@@ -143,7 +143,9 @@ try {
     }),
     401,
   );
-\n  await check(
+
+
+  await check(
     "Workspace creation API rejects unauthenticated requests",
     fetch(`${origin}/api/workspaces`, {
       method: "POST",
