@@ -25,6 +25,22 @@ export async function signIn(formData: FormData) {
   redirect(next);
 }
 
+export async function signInWithOAuth(formData: FormData) {
+  const providerValue = String(formData.get("provider") || "");
+  if (providerValue !== "google" && providerValue !== "github") {
+    redirect("/login?error=oauth");
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: providerValue,
+    options: { redirectTo: siteUrl("/auth/callback") },
+  });
+
+  if (error || !data.url) redirect("/login?error=oauth");
+  redirect(data.url);
+}
+
 export async function signUp(formData: FormData) {
   const email = String(formData.get("email") || "").trim();
   const password = String(formData.get("password") || "");
