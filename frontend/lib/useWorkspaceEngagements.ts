@@ -14,6 +14,7 @@ type Workspace = { id: string; name: string };
 type StorageMode = "loading" | "cloud" | "local";
 
 const LEGACY_KEY = "probeforge-ai-pentest-agent-v1";
+const ACTIVE_WORKSPACE_KEY = "pforge-active-workspace-v1";
 
 function readLegacyRecords(): WorkspaceEngagementRecord[] {
   try {
@@ -58,8 +59,11 @@ export function useWorkspaceEngagements() {
         const available = Array.isArray(payload.workspaces) ? payload.workspaces : [];
         if (!available.length) throw new Error("No workspace is available for this account.");
         if (cancelled) return;
+        const preferredId = localStorage.getItem(ACTIVE_WORKSPACE_KEY);
+        const selected = available.find((workspace) => workspace.id === preferredId) || available[0];
         setWorkspaces(available);
-        setWorkspaceId(available[0].id);
+        setWorkspaceId(selected.id);
+        localStorage.setItem(ACTIVE_WORKSPACE_KEY, selected.id);
         setMode("cloud");
       } catch (cause) {
         if (cancelled) return;
@@ -130,6 +134,11 @@ export function useWorkspaceEngagements() {
     setEngagements([]);
     setError("");
     setWorkspaceId(nextWorkspaceId);
+    try {
+      localStorage.setItem(ACTIVE_WORKSPACE_KEY, nextWorkspaceId);
+    } catch {
+      // Workspace selection remains available for this session.
+    }
   }
 
   return {
