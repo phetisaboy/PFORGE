@@ -24,6 +24,11 @@ export default function WorkspaceFrame({
   const pathname = usePathname();
 
   const compact = loaded && preferences.compactLayout;
+  const isAuthPage = pathname === "/login" || pathname === "/signup" || pathname === "/forgot-password";
+
+  if (isAuthPage) {
+    return <div className="min-h-dvh w-full overflow-y-auto bg-[#080808]">{children}</div>;
+  }
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
