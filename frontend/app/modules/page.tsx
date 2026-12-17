@@ -424,6 +424,10 @@ function RecordsWorkspace({ view }: { view: string }) {
       setMessage("Wait until the workspace has finished loading.");
       return;
     }
+    if (storageMode === "cloud" && workspaceRole === "viewer") {
+      setMessage("Your workspace role is view-only. Ask an owner or admin for editor access.");
+      return;
+    }
 
     if (storageMode === "cloud") {
       const response = await fetch("/api/module-records", {
@@ -635,7 +639,7 @@ function RecordsWorkspace({ view }: { view: string }) {
             >
               {config.statuses.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
-            <button type="submit" disabled={storageMode === "loading"} className="rounded-lg bg-neutral-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-neutral-500 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" disabled={storageMode === "loading" || (storageMode === "cloud" && workspaceRole === "viewer")} className="rounded-lg bg-neutral-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-neutral-500 disabled:cursor-not-allowed disabled:opacity-50">
               Save record
             </button>
           </div>
