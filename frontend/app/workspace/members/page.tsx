@@ -151,7 +151,10 @@ export default function WorkspaceMembersPage() {
         ) : (
           <div className="mt-5 divide-y divide-white/[0.07]">
             {members.map((member) => {
-              const canEditMember = canManage && member.userId !== currentUserId && member.role !== "owner";
+              const canEditMember = canManage &&
+                member.userId !== currentUserId &&
+                member.role !== "owner" &&
+                !(currentRole === "admin" && member.role === "admin");
               const roleOptions = currentRole === "owner"
                 ? ["admin", "member", "viewer"]
                 : ["member", "viewer"];
