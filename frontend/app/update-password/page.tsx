@@ -1,0 +1,6 @@
+import Link from "next/link";
+import { updatePassword } from "@/app/auth/actions";
+export default async function UpdatePasswordPage({searchParams}:{searchParams:Promise<{error?:string}>}) {
+ const {error}=await searchParams;
+ return <main className="flex min-h-screen items-center justify-center bg-[#080808] px-4 text-white"><section className="w-full max-w-md rounded-2xl border border-white/10 bg-[#10182A] p-7"><h1 className="text-2xl font-bold">Choose a new password</h1>{error&&<p role="alert" className="mt-4 text-sm text-red-300">Passwords must match and contain at least 12 characters.</p>}<form action={updatePassword} className="mt-6 space-y-4"><input name="password" type="password" minLength={12} required placeholder="New password" className="w-full rounded-lg border border-white/10 bg-[#080F1C] p-3"/><input name="confirmPassword" type="password" minLength={12} required placeholder="Confirm password" className="w-full rounded-lg border border-white/10 bg-[#080F1C] p-3"/><button className="w-full rounded-lg bg-neutral-200 p-3 text-sm font-semibold text-slate-950">Update password</button></form><Link href="/account" className="mt-5 inline-block text-sm underline">Back to account</Link></section></main>;
+}

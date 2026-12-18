@@ -1,0 +1,6 @@
+import Link from "next/link";
+import { requestPasswordReset } from "@/app/auth/actions";
+export default async function ForgotPasswordPage({searchParams}:{searchParams:Promise<{sent?:string;error?:string}>}) {
+ const {sent,error}=await searchParams;
+ return <main className="flex min-h-screen items-center justify-center bg-[#080808] px-4 text-white"><section className="w-full max-w-md rounded-2xl border border-white/10 bg-[#10182A] p-7"><h1 className="text-2xl font-bold">Reset password</h1><p className="mt-2 text-sm text-slate-400">Enter your account email to request a recovery link.</p>{sent&&<p role="status" className="mt-4 text-sm text-emerald-200">If an account matches, a recovery email will arrive shortly.</p>}{error&&<p role="alert" className="mt-4 text-sm text-red-300">Enter a valid email address.</p>}<form action={requestPasswordReset} className="mt-6 space-y-4"><input name="email" type="email" required placeholder="Email address" className="w-full rounded-lg border border-white/10 bg-[#080F1C] p-3"/><button className="w-full rounded-lg bg-neutral-200 p-3 text-sm font-semibold text-slate-950">Send recovery link</button></form><Link href="/login" className="mt-5 inline-block text-sm underline">Back to sign in</Link></section></main>;
+}
