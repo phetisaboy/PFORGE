@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useWorkspaceEngagements } from "@/lib/useWorkspaceEngagements";
+import IntegrationsWorkspace from "@/components/IntegrationsWorkspace";
 
 type WorkspaceRecord = {
   id: string;
@@ -36,7 +37,7 @@ const moduleInfo: Record<string, { title: string; description: string }> = {
   },
   integrations: {
     title: "Integrations",
-    description: "Manage source-control provider setup notes and connection status.",
+    description: "Manage workspace provider connection records and review integration history. OAuth and automatic synchronization are not connected yet.",
   },
   billing: {
     title: "Billing & Usage",
@@ -1015,6 +1016,30 @@ function ApiWorkspace() {
       access: "Authenticated · module allowlist and workspace role policies",
     },
     {
+      path: "/api/workspace-integrations",
+      methods: "GET · POST · PATCH · DELETE",
+      purpose: "Manage provider connection registry records and review their event history. OAuth callbacks and provider synchronization are not enabled.",
+      access: "Authenticated · workspace owner/admin for reads and changes; owner-only deletion",
+    },
+    {
+      path: "/api/engagement-findings",
+      methods: "GET · POST · PATCH · DELETE",
+      purpose: "Manage normalized findings with provenance, severity, status and remediation metadata.",
+      access: "Authenticated · workspace editor writes; owner/admin deletion · RLS enforced",
+    },
+    {
+      path: "/api/engagement-evidence",
+      methods: "GET · POST · PATCH · DELETE",
+      purpose: "Manage evidence metadata and references linked to workspace engagements and findings.",
+      access: "Authenticated · workspace editor writes; owner/admin deletion · RLS enforced",
+    },
+    {
+      path: "/api/engagement-tasks",
+      methods: "GET · POST · PATCH · DELETE",
+      purpose: "Track planning-only task states, human approvals and event history. No agent execution or target interaction.",
+      access: "Authenticated · workspace editor task management; owner/admin approvals and deletion · database transition guard",
+    },
+    {
       path: "/api/audit-logs",
       methods: "GET",
       purpose: "Read the latest metadata-only workspace activity events.",
@@ -1122,10 +1147,11 @@ export default function ModulesPage() {
 
       {view === "issues" && <IssuesWorkspace />}
       {view === "pr-reviews" && <PRReviewsWorkspace />}
+      {view === "integrations" && <IntegrationsWorkspace />}
       {view === "billing" && <BillingWorkspace />}
       {view === "onboarding" && <OnboardingWorkspace />}
       {view === "api" && <ApiWorkspace />}
-      {genericViews.includes(view) && view !== "pr-reviews" && (
+      {genericViews.includes(view) && view !== "pr-reviews" && view !== "integrations" && (
         <RecordsWorkspace key={view} view={view} />
       )}
 
