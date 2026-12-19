@@ -13,8 +13,11 @@ on:
 
 permissions:
   contents: read
-  security-events: write
   actions: read
+
+concurrency:
+  group: pforge-codeql-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   analyze:
@@ -35,3 +38,12 @@ jobs:
         uses: github/codeql-action/analyze@v3
         with:
           category: "/language:javascript-typescript"
+          upload: false
+
+      - name: Store CodeQL SARIF results
+        uses: actions/upload-artifact@v4
+        with:
+          name: pforge-codeql-sarif
+          path: results/javascript.sarif
+          if-no-files-found: error
+          retention-days: 14
