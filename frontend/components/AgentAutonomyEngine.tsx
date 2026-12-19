@@ -815,6 +815,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
               <button type="button" onClick={togglePause} disabled={!canRun || running} className="w-full rounded-xl border border-white/10 px-4 py-2.5 text-xs text-slate-300 hover:border-neutral-300/30 hover:text-white disabled:opacity-40">
                 {saved.paused ? "Resume new reviews" : "Pause new reviews"}
               </button>
+              <p className="text-[10px] leading-4 text-slate-500">This prevents new review runs. It does not interrupt a review already running.</p>
             </div>
 
             <div className="mt-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
