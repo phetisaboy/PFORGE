@@ -40,13 +40,13 @@ Evidence reviewed: public `phetisaboy/strix` repository on `main`, its README, p
 |---|---|---|
 | Workspace identity and authorization | Supabase Auth, workspace membership, RLS and role-aware APIs | Expand automated cross-tenant and role tests |
 | Engagements | Workspace-scoped CRUD and legacy import | Dedicated scope/authorization lifecycle and immutable approvals |
-| Findings | Normalized finding schema and API with severity, status, confidence, provenance and remediation | Connect UI, validation evidence, deduplication and workflow |
-| Evidence | Normalized metadata API, source references and SHA-256 field | Private object storage, signed upload/download, hash verification and retention controls |
-| Task orchestration | Planning-only task table, constrained state transitions, event history and owner/admin approval | Connect task board UI, richer dependency graph and tested concurrency handling |
+| Findings | Normalized schema/API and Pentest Workspace UI; Issues module and report/SARIF exports read normalized findings | Evidence-backed validation, deduplication and richer triage workflow |
+| Evidence | Normalized metadata API, private workspace/engagement-scoped bucket, 10 MB MIME allowlist, client SHA-256, signed file access | Malware scanning, retention automation, chain-of-custody verification and cleanup for deleted engagements |
+| Task orchestration | Planning-only task board, constrained states, database-enforced transitions, event history and owner/admin approval | Richer dependency graph, concurrency tests and workflow analytics |
 | Agent runtime | Existing advisory planner plus normalized planning task records | No target execution until separate safety, authorization and infrastructure review |
 | Knowledge and skills | Workspace knowledge records | Versioned catalog, tagging, retrieval and safe prompt injection controls |
-| Integrations | Setup notes | Provider-specific OAuth, token vault, webhooks, sync state and disconnect lifecycle |
-| Reporting | Markdown, print-to-PDF and SARIF export | Snapshot reproducibility, templates, signed reports and delivery history |
+| Integrations | Workspace provider registry UI/API, admin controls, requested scopes, event history and trusted connection-state guard | OAuth callbacks, token vault, webhook verification, actual provider sync and revocation |
+| Reporting | Markdown, print-to-PDF and SARIF export; normalized findings included | Normalized evidence appendix, snapshot reproducibility, templates, signed reports and delivery history |
 | Analytics | Basic dashboard aggregates | Persisted metrics with explicit definitions and time-series views |
 | PR review | Review records | Provider app installation, webhook intake, diff context and review lifecycle |
 | Attack surface | Workspace inventory records | Authorized provider-backed discovery, provenance and refresh schedules |
