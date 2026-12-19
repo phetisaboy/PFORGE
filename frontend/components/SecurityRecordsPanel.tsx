@@ -1,9 +1,10 @@
 "use client";
 
+import { createClient } from "@/lib/supabase/client";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 type Finding = { id: string; title: string; description: string; severity: string; status: string; source_type: string; affected_asset: string; remediation: string; created_at: string };
-type Evidence = { id: string; title: string; description: string; evidence_type: string; finding_id: string | null; source_label: string; source_url: string; sha256: string | null; created_at: string };
+type Evidence = { id: string; title: string; description: string; evidence_type: string; finding_id: string | null; source_label: string; source_url: string; storage_path: string; sha256: string | null; created_at: string };
 
 const inputClass = "w-full rounded-xl border border-white/10 bg-[#080f20] px-3 py-3 text-sm text-slate-100 outline-none focus:border-neutral-400/60";
 const labelClass = "block space-y-2 text-xs text-slate-400";
@@ -22,6 +23,7 @@ export default function SecurityRecordsPanel({ workspaceId, engagementId, mode }
   const [sourceUrl, setSourceUrl] = useState("");
   const [findingId, setFindingId] = useState("");
   const [sha256, setSha256] = useState("");
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -60,20 +62,57 @@ export default function SecurityRecordsPanel({ workspaceId, engagementId, mode }
     setNotice("");
     try {
       const endpoint = mode === "findings" ? "/api/engagement-findings" : "/api/engagement-evidence";
+      let objectPath = "";
+      let digest = sha256 || null;
+      let selectedEvidenceType = evidenceType;
+      const supabase = mode === "evidence" && uploadFile ? createClient() : null;
+
+      if (mode === "evidence" && uploadFile) {
+        const allowedTypes = ["application/pdf", "image/png", "image/jpeg", "image/webp", "text/plain", "text/csv", "application/json"];
+        if (!allowedTypes.includes(uploadFile.type)) throw new Error("Choose a PDF, PNG, JPEG, WebP, TXT, CSV or JSON file.");
+        if (uploadFile.size > 10 * 1024 * 1024) throw new Error("Evidence files must be 10 MB or smaller.");
+        const hashBuffer = await crypto.subtle.digest("SHA-256", await uploadFile.arrayBuffer());
+        digest = Array.from(new Uint8Array(hashBuffer)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+        const safeName = uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "evidence";
+        objectPath = workspaceId + "/" + engagementId + "/" + crypto.randomUUID() + "-" + safeName;
+        const upload = await supabase!.storage.from("pforge-engagement-evidence").upload(objectPath, uploadFile, {
+          contentType: uploadFile.type,
+          cacheControl: "3600",
+          upsert: false,
+        });
+        if (upload.error) throw new Error("Evidence upload failed: " + upload.error.message);
+        selectedEvidenceType = uploadFile.type.startsWith("image/") ? "screenshot" : "file_reference";
+      }
+
       const payload = mode === "findings"
         ? { workspaceId, engagementId, title, description, severity, category, affectedAsset, remediation, sourceType: "user_supplied" }
-        : { workspaceId, engagementId, title, description, evidenceType, sourceLabel, sourceUrl, findingId: findingId || null, sha256: sha256 || null };
+        : { workspaceId, engagementId, title, description, evidenceType: selectedEvidenceType, sourceLabel, sourceUrl, storagePath: objectPath, findingId: findingId || null, sha256: digest };
       const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Record could not be saved.");
-      setTitle(""); setDescription(""); setNotice(mode === "findings" ? "Finding saved as user-supplied; it has not been independently validated." : "Evidence metadata saved. No file was uploaded.");
-      if (mode === "evidence") { setSourceLabel(""); setSourceUrl(""); setSha256(""); setFindingId(""); }
+      if (!response.ok) {
+        if (objectPath && supabase) await supabase.storage.from("pforge-engagement-evidence").remove([objectPath]);
+        throw new Error(result.error || "Record could not be saved.");
+      }
+      setTitle(""); setDescription(""); setNotice(mode === "findings" ? "Finding saved as user-supplied; it has not been independently validated." : objectPath ? "Evidence file uploaded privately, hashed and linked to its metadata record." : "Evidence metadata saved without a file.");
+      if (mode === "evidence") { setSourceLabel(""); setSourceUrl(""); setSha256(""); setFindingId(""); setUploadFile(null); }
       else { setCategory(""); setAffectedAsset(""); setRemediation(""); }
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Record could not be saved.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function openEvidenceFile(item: Evidence) {
+    if (!item.storage_path) return;
+    try {
+      const supabase = createClient();
+      const result = await supabase.storage.from("pforge-engagement-evidence").createSignedUrl(item.storage_path, 60);
+      if (result.error || !result.data?.signedUrl) throw new Error(result.error?.message || "A download link could not be created.");
+      window.location.assign(result.data.signedUrl);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Evidence file could not be opened.");
     }
   }
 
@@ -117,6 +156,10 @@ export default function SecurityRecordsPanel({ workspaceId, engagementId, mode }
           <label className={labelClass}>Source label<input className={inputClass} value={sourceLabel} onChange={(event) => setSourceLabel(event.target.value)} maxLength={240} /></label>
           <label className={labelClass}>Source URL<input className={inputClass} type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} maxLength={2048} placeholder="https://..." /></label>
           <label className={labelClass}>SHA-256 digest<input className={inputClass} value={sha256} onChange={(event) => setSha256(event.target.value)} maxLength={64} /></label>
+          <label className={labelClass + " md:col-span-2"}>Attach evidence file (10 MB maximum)
+            <input className={inputClass} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.json" onChange={(event) => setUploadFile(event.target.files?.[0] || null)} />
+            <span className="text-[10px] text-slate-500">Private workspace storage. Do not upload passwords, API keys, personal records or unrelated sensitive data.</span>
+          </label>
         </>}
         <label className={labelClass + " md:col-span-2"}>{mode === "findings" ? "Description" : "Evidence description"}
           <textarea className={inputClass} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={12000} />
@@ -147,6 +190,7 @@ export default function SecurityRecordsPanel({ workspaceId, engagementId, mode }
             {item.source_label && <p className="mt-2 text-xs text-slate-500">Source: {item.source_label}</p>}
             {item.source_url && <a className="mt-2 block break-all text-xs text-sky-300 underline" href={item.source_url} target="_blank" rel="noreferrer">{item.source_url}</a>}
             {item.sha256 && <p className="mt-2 break-all font-mono text-[10px] text-slate-500">SHA-256: {item.sha256}</p>}
+            {item.storage_path && <button type="button" onClick={() => void openEvidenceFile(item)} className="mt-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-sky-300 hover:bg-white/5">Open private evidence file</button>}
             <p className="mt-2 text-[10px] text-slate-600">Added {new Date(item.created_at).toLocaleString()} · Metadata only</p>
           </article>
         ))}</div>
