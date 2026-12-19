@@ -83,6 +83,31 @@ try {
     },
   );
 
+  for (const path of [
+    "/workspace/history",
+    "/workspace/members",
+    "/workspace/audit",
+    "/settings",
+    "/settings/members",
+    "/settings/audit",
+    "/ctf-arena",
+    "/modules",
+    "/pentests",
+    "/account",
+  ]) {
+    await check(
+      `Unauthenticated ${path} access redirects to login`,
+      fetch(`${origin}${path}`, { redirect: "manual" }),
+      307,
+      (response) => {
+        const location = response.headers.get("location") || "";
+        if (new URL(location, origin).pathname !== "/login") {
+          throw new Error(`Protected page ${path} redirected to unexpected location: ${location}`);
+        }
+      },
+    );
+  }
+
   await check(
     "Pentest planning API rejects unauthenticated requests",
     fetch(`${origin}/api/pentest-agent`, {
