@@ -119,6 +119,32 @@ function normalizePriority(value?: string): Task["priority"] {
   return "medium";
 }
 
+function mapCloudTask(value: Record<string, unknown>): Task {
+  const metadata = asRecord(value.metadata);
+  const cloudStatus = asText(value.status, "queued");
+  const status: Task["status"] =
+    cloudStatus === "planning" ? "in_progress" :
+    cloudStatus === "awaiting_approval" ? "awaiting_approval" :
+    cloudStatus === "completed" ? "completed" :
+    cloudStatus === "paused" || cloudStatus === "failed" || cloudStatus === "cancelled" ? "blocked" : "pending";
+  return {
+    id: asText(value.id, makeId()),
+    title: asText(value.title, "Untitled task"),
+    description: asText(value.description),
+    priority: normalizePriority(asText(metadata.priority)),
+    status,
+    humanReviewRequired: true,
+  };
+}
+
+function cloudStatusForTask(status: Task["status"]): string {
+  if (status === "in_progress") return "planning";
+  if (status === "awaiting_approval") return "awaiting_approval";
+  if (status === "completed") return "completed";
+  if (status === "blocked") return "paused";
+  return "queued";
+}
+
 function lines(value: unknown): string[] {
   return typeof value === "string"
     ? value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
@@ -214,6 +240,11 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
         const response = await fetch(`/api/pentest-agent/orchestrate?${query.toString()}`, { cache: "no-store" });
         if (!response.ok) return;
         const payload = await response.json() as { runs?: Array<Record<string, unknown>>; events?: Array<Record<string, unknown>> };
+        const taskResponse = await fetch(`/api/engagement-tasks?workspaceId=${encodeURIComponent(workspaceId)}&engagementId=${encodeURIComponent(engagementId)}`, { cache: "no-store" });
+        const taskPayload = taskResponse.ok
+          ? await taskResponse.json() as { tasks?: Array<Record<string, unknown>> }
+          : null;
+        const cloudTasks = Array.isArray(taskPayload?.tasks) ? taskPayload.tasks.map(mapCloudTask) : null;
         if (cancelled || !Array.isArray(payload.runs)) return;
 
         const events: RunEvent[] = Array.isArray(payload.events) ? payload.events.slice(0, 100).map((entry) => ({
@@ -264,7 +295,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
 
         const latest = payload.runs[0];
         if (!latest) {
-          setSaved((previous) => ({ ...previous, history, events }));
+          setSaved((previous) => ({ ...previous, history, events, ...(cloudTasks ? { tasks: cloudTasks } : {}) }));
           return;
         }
 
@@ -308,6 +339,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
           runCount: Math.max(previous.runCount, payload.runs?.length || 0),
           history,
           events,
+          ...(cloudTasks ? { tasks: cloudTasks } : {}),
         }));
       } catch {
         // History remains optional until the migration is applied to the connected Supabase project.
@@ -465,11 +497,35 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
         };
       }).filter((task) => task.title.trim().length > 0);
 
+      const persistedTasks: Task[] = [];
+      for (const task of generatedTasks) {
+        const createResponse = await fetch("/api/engagement-tasks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            workspaceId,
+            engagementId,
+            title: task.title,
+            description: task.description,
+            taskType: "planning",
+            assignedAgent: "coordinator",
+            approvalRequired: false,
+            metadata: { priority: task.priority, source: "ai_review_recommendation", humanReviewRequired: true },
+          }),
+        });
+        if (!createResponse.ok) {
+          const createError = await createResponse.json().catch(() => ({}));
+          throw new Error(asText(createError.error, "The review completed, but its action queue could not be saved to the workspace."));
+        }
+        const created = await createResponse.json() as { task?: Record<string, unknown> };
+        if (created.task) persistedTasks.push(mapCloudTask(created.task));
+      }
+
       setSaved((previous) => {
         const oldByTitle = new Map(previous.tasks.map((task) => [task.title.trim().toLowerCase(), task]));
         const generatedTitles = new Set(generatedTasks.map((task) => task.title.trim().toLowerCase()));
 
-        const mergedTasks = generatedTasks.map((task) => {
+        const mergedTasks = persistedTasks.map((task) => {
           const existing = oldByTitle.get(task.title.trim().toLowerCase());
           return existing
             ? { ...task, id: existing.id, status: existing.status }
@@ -510,12 +566,43 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
     }
   }
 
-  function updateTask(id: string, status: Task["status"]) {
+  async function updateTask(id: string, status: Task["status"]) {
     if (!canRun) return;
+    const current = saved.tasks.find((task) => task.id === id);
+    if (!current) return;
+    const response = await fetch("/api/engagement-tasks", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id,
+        workspaceId,
+        ...(status === "completed"
+          ? { approvalStatus: "approved" }
+          : { status: cloudStatusForTask(status) }),
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      setError(asText(payload.error, "The task update was rejected by workspace permissions or task-state rules."));
+      return;
+    }
+    if (status === "completed") {
+      const completeResponse = await fetch("/api/engagement-tasks", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, workspaceId, status: "completed" }),
+      });
+      if (!completeResponse.ok) {
+        const completeError = await completeResponse.json().catch(() => ({}));
+        setError(asText(completeError.error, "Approval was recorded, but task completion could not be saved."));
+        return;
+      }
+    }
     setSaved((previous) => ({
       ...previous,
       tasks: previous.tasks.map((task) => task.id === id ? { ...task, status } : task),
     }));
+    setError("");
   }
 
   function togglePause() {
