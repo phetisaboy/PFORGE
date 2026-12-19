@@ -93,13 +93,9 @@ export default function SettingsPage() {
   return (
     <main className="mx-auto max-w-5xl space-y-7">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-400">
-          Workspace configuration
-        </p>
-        <h1 className="mt-2 text-3xl font-bold text-white">Settings</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
-          Configure your PROBEFORGE workspace preferences, review application
-          configuration, and understand how your local settings are stored.
+        <h2 className="text-xl font-semibold text-white">General</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+          Configure workspace selection, interface preferences and server-side provider settings.
         </p>
       </header>
 
