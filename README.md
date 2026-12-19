@@ -27,7 +27,7 @@ The active application is a Next.js App Router application using TypeScript, Rea
 
 ## Responsible-use boundary
 
-The current AI planning endpoints are advisory and documentation-only. They do not scan, probe, exploit, or otherwise interact with submitted targets. A user's authorization confirmation is an attestation; PFORGE does not independently verify legal authority. Plans, reports and findings must not be represented as proof that a live assessment was performed.
+The current AI planning endpoints are available only to authenticated workspace editors and are advisory and documentation-only. They do not scan, probe, exploit, or otherwise interact with submitted targets. A user's authorization confirmation is an attestation; PFORGE does not independently verify legal authority. Plans, reports and findings must not be represented as proof that a live assessment was performed.
 
 The product must not be used against systems without explicit authorization. Any future live assessment engine requires a separate, isolated execution architecture, strong scope enforcement, approval gates, auditability and security review before it is enabled.
 
