@@ -41,10 +41,6 @@ const moduleInfo: Record<string, { title: string; description: string }> = {
     title: "Integrations",
     description: "Manage workspace provider connection records and review integration history. OAuth and automatic synchronization are not connected yet.",
   },
-  billing: {
-    title: "Billing & Usage",
-    description: "Review billing configuration and workspace usage information.",
-  },
   repositories: {
     title: "Repositories",
     description: "Maintain a workspace-scoped inventory of repositories and their ownership.",
@@ -76,10 +72,6 @@ const moduleInfo: Record<string, { title: string; description: string }> = {
   api: {
     title: "API",
     description: "Review API workspace information and integration guidance.",
-  },
-  support: {
-    title: "Support",
-    description: "Prepare support requests and keep local support notes.",
   },
   onboarding: {
     title: "Workspace onboarding",
@@ -146,12 +138,6 @@ const recordConfig: Record<string, {
     titlePlaceholder: "Reference title",
     detailPlaceholder: "Add a security reference, documentation summary or notes...",
     statuses: ["Draft", "Available", "Needs update", "Archived"],
-  },
-  support: {
-    singular: "Support request",
-    titlePlaceholder: "Support topic",
-    detailPlaceholder: "Describe the issue or question. Support notes are saved in this workspace.",
-    statuses: ["Draft", "Prepared", "Resolved"],
   },
 };
 
@@ -855,53 +841,6 @@ function RecordsWorkspace({ view }: { view: string }) {
   );
 }
 
-function BillingWorkspace() {
-  const metrics = [
-    ["Credit balance", "Not connected"],
-    ["PR review allowance", "Not configured"],
-    ["Monthly usage", "Unavailable"],
-  ];
-
-  return (
-    <div className="space-y-5">
-      <Panel>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-semibold text-white">Billing & Usage</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-400">Billing workspace interface. No payment provider is connected.</p>
-          </div>
-          <span className="rounded-full border border-amber-500/20 px-3 py-1.5 text-xs text-amber-300">Not connected</span>
-        </div>
-      </Panel>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {metrics.map(([label, value]) => (
-          <Panel key={label}>
-            <p className="text-sm text-slate-400">{label}</p>
-            <p className="mt-3 text-xl font-semibold text-white">{value}</p>
-          </Panel>
-        ))}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {[
-          ["Plans & subscriptions", "Plan selection will be enabled after pricing and subscription services are configured."],
-          ["Payment methods", "Payment details must be collected through a secure payment provider."],
-          ["Auto top-up & spending limits", "Automatic charges and monthly spending caps are not active."],
-          ["Enterprise & startup plans", "Plan details and eligibility have not yet been configured."],
-        ].map(([title, description]) => (
-          <Panel key={title}>
-            <h3 className="font-semibold text-white">{title}</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-400">{description}</p>
-          </Panel>
-        ))}
-      </div>
-      <Panel>
-        <h3 className="font-semibold text-white">Billing history</h3>
-        <EmptyState title="No transactions" description="Transactions will appear here after a secure billing provider is connected." />
-      </Panel>
-    </div>
-  );
-}
-
 function OnboardingWorkspace() {
   const tasks = [
     "Review workspace settings",
@@ -1180,7 +1119,6 @@ export default function ModulesPage() {
       {view === "issues" && <IssuesWorkspace />}
       {view === "pr-reviews" && <PRReviewsWorkspace />}
       {view === "integrations" && <IntegrationsWorkspace />}
-      {view === "billing" && <BillingWorkspace />}
       {view === "onboarding" && <OnboardingWorkspace />}
       {view === "api" && <ApiWorkspace />}
       {genericViews.includes(view) && view !== "pr-reviews" && view !== "integrations" && (
