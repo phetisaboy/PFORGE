@@ -48,7 +48,9 @@ export default function SecurityRecordsPanel({ workspaceId, engagementId, mode }
     }
   }, [workspaceId, engagementId]);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Load persisted workspace records when the selected engagement changes. */
   useEffect(() => { void load(); }, [load]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
