@@ -19,9 +19,6 @@ create table if not exists public.engagement_agent_run_events (
   )),
   summary text check (summary is null or char_length(summary) <= 500),
   created_at timestamptz not null default now(),
-  constraint engagement_agent_run_events_workspace_engagement_fk
-    foreign key (engagement_id, workspace_id)
-    references public.engagements(id, workspace_id) on delete cascade
 );
 
 create index if not exists engagement_agent_run_events_run_created_idx
