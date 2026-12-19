@@ -50,6 +50,10 @@ export async function POST(request: NextRequest) {
   const workspaceId = body.workspaceId;
   const provider = body.provider;
   const label = cleanRecordText(body.connectionLabel, 120);
+  const requestedScopes = body.scopes === undefined ? [] : body.scopes;
+  if (!Array.isArray(requestedScopes) || requestedScopes.length > 40 || requestedScopes.some((scope) => typeof scope !== "string" || !scope.trim() || scope.length > 120)) {
+    return fail("Requested scopes must be an array of at most 40 short labels.", 400);
+  }
   if (!isUuid(workspaceId)) return fail("A valid workspaceId is required.", 400);
   if (!providerValue(provider)) return fail("Unsupported integration provider.", 400);
   if (!label) return fail("A connection label is required.", 400);
@@ -60,6 +64,7 @@ export async function POST(request: NextRequest) {
       workspace_id: workspaceId,
       provider,
       connection_label: label,
+      scopes: requestedScopes.map((scope) => (scope as string).trim()),
       created_by: user.id,
       updated_by: user.id,
     })
