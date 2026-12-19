@@ -277,6 +277,45 @@ try {
   );
 
   await check(
+    "Workspace integration API rejects unauthenticated reads",
+    fetch(`${origin}/api/workspace-integrations?workspaceId=00000000-0000-4000-8000-000000000000`, {
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Workspace integration API rejects unauthenticated writes",
+    fetch(`${origin}/api/workspace-integrations`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Workspace integration API rejects unauthenticated updates",
+    fetch(`${origin}/api/workspace-integrations`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Workspace integration API rejects unauthenticated deletes",
+    fetch(`${origin}/api/workspace-integrations?id=00000000-0000-4000-8000-000000000000&workspaceId=00000000-0000-4000-8000-000000000000`, {
+      method: "DELETE",
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
     "Workspace audit API rejects unauthenticated reads",
     fetch(`${origin}/api/audit-logs?workspaceId=00000000-0000-4000-8000-000000000000`, {
       redirect: "manual",
