@@ -219,19 +219,48 @@ export async function PATCH(request: NextRequest) {
     updates.status = nextStatus;
   }
 
-  if (!Object.keys(updates).length) return fail("No supported task updates were supplied.", 400);
+  const transitionStatus = typeof updates.status === "string" ? updates.status : null;
+  const transitionApproval = typeof updates.approval_status === "string" ? updates.approval_status : null;
+  delete updates.status;
+  delete updates.approval_status;
 
-  const { data, error } = await supabase
-    .from("engagement_tasks")
-    .update(updates)
-    .eq("id", body.id)
-    .eq("workspace_id", body.workspaceId)
-    .select("*")
-    .maybeSingle();
+  if (!Object.keys(updates).length && !transitionStatus && !transitionApproval) {
+    return fail("No supported task updates were supplied.", 400);
+  }
 
-  if (error) return fail("Planning task could not be updated.", error.code === "42501" ? 403 : 500);
-  if (!data) return fail("Planning task not found or not accessible.", 404);
-  return NextResponse.json({ task: data }, { headers: PRIVATE_HEADERS });
+  let transitionedTask: Record<string, unknown> | null = null;
+  if (transitionStatus || transitionApproval) {
+    const transitionResult = await supabase.rpc("transition_engagement_task", {
+      target_task_id: body.id,
+      target_workspace_id: body.workspaceId,
+      next_status: transitionStatus,
+      next_approval_status: transitionApproval,
+    });
+    if (transitionResult.error) {
+      const status = transitionResult.error.code === "42501" ? 403
+        : transitionResult.error.code === "P0002" ? 404 : 409;
+      return fail("Task transition rejected: " + transitionResult.error.message, status);
+    }
+    const resultRows = Array.isArray(transitionResult.data) ? transitionResult.data : [];
+    transitionedTask = (resultRows[0] as Record<string, unknown> | undefined) ?? null;
+  }
+
+  if (Object.keys(updates).length) {
+    const { data, error } = await supabase
+      .from("engagement_tasks")
+      .update(updates)
+      .eq("id", body.id)
+      .eq("workspace_id", body.workspaceId)
+      .select("*")
+      .maybeSingle();
+
+    if (error) return fail("Planning task could not be updated.", error.code === "42501" ? 403 : 500);
+    if (!data) return fail("Planning task not found or not accessible.", 404);
+    return NextResponse.json({ task: data }, { headers: PRIVATE_HEADERS });
+  }
+
+  if (!transitionedTask) return fail("Planning task could not be updated.", 500);
+  return NextResponse.json({ task: transitionedTask }, { headers: PRIVATE_HEADERS });
 }
 
 export async function DELETE(request: NextRequest) {
