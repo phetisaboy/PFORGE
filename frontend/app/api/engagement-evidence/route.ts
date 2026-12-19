@@ -97,6 +97,13 @@ export async function POST(request: NextRequest) {
     return fail("Invalid evidence type.", 400);
   }
   if (!validSourceUrl(sourceUrl)) return fail("Source URL must use HTTP or HTTPS.", 400);
+  if (storagePath) {
+    const prefix = workspaceId + "/" + engagementId + "/";
+    const objectName = storagePath.startsWith(prefix) ? storagePath.slice(prefix.length) : "";
+    if (!objectName || objectName.length > 180 || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(objectName) || objectName.includes("..")) {
+      return fail("Evidence storage path must be inside this workspace and engagement.", 400);
+    }
+  }
   if (evidenceType === "url" && !sourceUrl) return fail("A source URL is required for URL evidence.", 400);
   if (sha256 !== null && (typeof sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(sha256))) {
     return fail("SHA-256 must contain exactly 64 hexadecimal characters.", 400);
@@ -152,7 +159,6 @@ export async function PATCH(request: NextRequest) {
     ["description", "description", 12_000],
     ["sourceLabel", "source_label", 240],
     ["sourceUrl", "source_url", 2048],
-    ["storagePath", "storage_path", 1024],
   ] as const;
 
   for (const [inputKey, column, maxLength] of textFields) {
