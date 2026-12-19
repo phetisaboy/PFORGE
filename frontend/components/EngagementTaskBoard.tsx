@@ -31,9 +31,13 @@ const labelClass = "block space-y-2 text-xs text-slate-400";
 export default function EngagementTaskBoard({
   workspaceId,
   engagementId,
+  canEdit = true,
+  canApprove = false,
 }: {
   workspaceId: string;
   engagementId: string;
+  canEdit?: boolean;
+  canApprove?: boolean;
 }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [events, setEvents] = useState<TaskEvent[]>([]);
@@ -76,6 +80,7 @@ export default function EngagementTaskBoard({
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canEdit) { setError("This workspace is read-only for your role."); return; }
     if (!title.trim()) {
       setError("Enter a task title.");
       return;
@@ -112,6 +117,8 @@ export default function EngagementTaskBoard({
   }
 
   async function updateTask(task: Task, updates: Record<string, unknown>) {
+    if (!canEdit) { setError("This workspace is read-only for your role."); return; }
+    if ((updates.approvalStatus === "approved" || updates.approvalStatus === "rejected") && !canApprove) { setError("Only workspace owners and admins can decide task approvals."); return; }
     setSaving(true);
     setError("");
     setNotice("");
@@ -142,6 +149,7 @@ export default function EngagementTaskBoard({
         <span className="rounded-full border border-amber-400/20 bg-amber-400/5 px-2.5 py-1 text-[10px] text-amber-200">PLANNING ONLY</span>
       </div>
 
+      {canEdit ? (
       <form onSubmit={createTask} className="grid gap-3 rounded-xl border border-white/10 bg-slate-900/50 p-4 md:grid-cols-2">
         <label className={labelClass}>Task title
           <input className={fieldClass} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={180} placeholder="e.g. Review assessment scope" />
@@ -176,6 +184,8 @@ export default function EngagementTaskBoard({
           </button>
         </div>
       </form>
+      ) : <p className="rounded-xl border border-white/10 bg-slate-900/40 p-4 text-xs text-slate-400">View-only access: you can review tasks and history but cannot change them.</p>}
+
 
       {error && <p role="alert" className="rounded-lg border border-rose-400/20 bg-rose-400/5 p-3 text-xs text-rose-200">{error}</p>}
       {notice && <p role="status" className="rounded-lg border border-emerald-400/20 bg-emerald-400/5 p-3 text-xs text-emerald-200">{notice}</p>}
@@ -206,8 +216,8 @@ export default function EngagementTaskBoard({
                   {task.status === "planning" && <button disabled={saving} onClick={() => void updateTask(task, { status: "awaiting_approval" })} className="rounded-lg border border-amber-400/20 px-3 py-2 text-xs text-amber-200 disabled:opacity-50">Request approval</button>}
                   {task.status === "planning" && <button disabled={saving} onClick={() => void updateTask(task, { status: "completed" })} className="rounded-lg border border-emerald-400/20 px-3 py-2 text-xs text-emerald-200 disabled:opacity-50">Mark review complete</button>}
                   {task.status === "awaiting_approval" && <span className="self-center text-[11px] text-slate-500">Owner/admin decision required</span>}
-                  {task.status === "awaiting_approval" && <button disabled={saving} onClick={() => void updateTask(task, { approvalStatus: "approved" })} className="rounded-lg border border-emerald-400/20 px-3 py-2 text-xs text-emerald-200 disabled:opacity-50">Approve (owner/admin)</button>}
-                  {task.status === "awaiting_approval" && <button disabled={saving} onClick={() => void updateTask(task, { approvalStatus: "rejected" })} className="rounded-lg border border-rose-400/20 px-3 py-2 text-xs text-rose-200 disabled:opacity-50">Reject (owner/admin)</button>}
+                  {canApprove && task.status === "awaiting_approval" && <button disabled={saving} onClick={() => void updateTask(task, { approvalStatus: "approved" })} className="rounded-lg border border-emerald-400/20 px-3 py-2 text-xs text-emerald-200 disabled:opacity-50">Approve (owner/admin)</button>}
+                  {canApprove && task.status === "awaiting_approval" && <button disabled={saving} onClick={() => void updateTask(task, { approvalStatus: "rejected" })} className="rounded-lg border border-rose-400/20 px-3 py-2 text-xs text-rose-200 disabled:opacity-50">Reject (owner/admin)</button>}
                   {task.status === "paused" && <button disabled={saving} onClick={() => void updateTask(task, { status: "planning" })} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200 disabled:opacity-50">Resume planning</button>}
                   {task.status === "failed" && <button disabled={saving} onClick={() => void updateTask(task, { status: "planning" })} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200 disabled:opacity-50">Retry planning</button>}
                   {(task.status === "queued" || task.status === "planning" || task.status === "awaiting_approval") && <button disabled={saving} onClick={() => void updateTask(task, { status: "paused" })} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-400 disabled:opacity-50">Pause</button>}
