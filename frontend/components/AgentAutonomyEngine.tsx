@@ -36,6 +36,8 @@ type SavedState = {
 
 type Props = {
   engagement: unknown;
+  workspaceId: string;
+  canRun: boolean;
 };
 
 const EMPTY_STATE: SavedState = {
@@ -112,7 +114,7 @@ function Robot({ working }: { working: boolean }) {
   );
 }
 
-export default function AgentAutonomyEngine({ engagement }: Props) {
+export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }: Props) {
   const record = useMemo(() => readEngagement(engagement), [engagement]);
   const engagementId = String(record.id || "unknown-engagement");
   const storageKey = `probeforge-agent-autonomy-v1:${engagementId}`;
@@ -212,6 +214,7 @@ export default function AgentAutonomyEngine({ engagement }: Props) {
                   : "Pending actions";
 
   async function runAgent() {
+    if (!canRun) { setError("AI review requires workspace editor access in a connected cloud workspace."); return; }
     if (running || saved.paused) return;
 
     if (!authorizationConfirmed || !scope.trim() || scope === "No written scope has been recorded.") {
@@ -228,6 +231,7 @@ export default function AgentAutonomyEngine({ engagement }: Props) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          workspaceId,
           authorizationConfirmed: true,
           engagement: record,
         }),
@@ -316,6 +320,7 @@ export default function AgentAutonomyEngine({ engagement }: Props) {
   }
 
   function updateTask(id: string, status: Task["status"]) {
+    if (!canRun) return;
     setSaved((previous) => ({
       ...previous,
       tasks: previous.tasks.map((task) => task.id === id ? { ...task, status } : task),
@@ -323,6 +328,7 @@ export default function AgentAutonomyEngine({ engagement }: Props) {
   }
 
   function togglePause() {
+    if (!canRun) return;
     setSaved((previous) => ({ ...previous, paused: !previous.paused }));
   }
 
@@ -487,7 +493,7 @@ export default function AgentAutonomyEngine({ engagement }: Props) {
             <div className="rounded-2xl border border-white/[0.08] bg-[#0b1222] p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold text-white">Prioritized action queue</h3>
-                <span className="text-xs text-slate-500">Saved per engagement</span>
+                <span className="text-xs text-slate-500">Saved in this browser for this engagement</span>
               </div>
               {saved.tasks.length === 0 ? (
                 <p className="mt-4 rounded-xl border border-dashed border-white/10 p-5 text-sm text-slate-500">No recommendations yet. Run the agent review to prepare the initial queue.</p>
@@ -504,7 +510,7 @@ export default function AgentAutonomyEngine({ engagement }: Props) {
                       </div>
                       <p className="mt-2 text-sm leading-6 text-slate-400">{task.description}</p>
                       {task.humanReviewRequired && <p className="mt-2 text-xs text-amber-300/80">{task.status === "awaiting_approval" ? "Submitted for human approval. It is not complete until explicitly approved." : task.status === "completed" ? "Human approval recorded in this workspace." : "Human review and approval are required before this task can be completed."}</p>}
-                      <div className="mt-3 flex flex-wrap gap-2">
+                      {canRun && <div className="mt-3 flex flex-wrap gap-2">
                         {task.status === "completed" ? (
                           <button
                             type="button"
@@ -566,7 +572,7 @@ export default function AgentAutonomyEngine({ engagement }: Props) {
                             )}
                           </>
                         )}
-                      </div>
+                      </div>}
                     </article>
                   ))}
                 </div>
@@ -625,11 +631,12 @@ export default function AgentAutonomyEngine({ engagement }: Props) {
                       : "The latest review is saved. Continue with the prioritized recommendations or request another review."}
             </p>
 
+            {!canRun && <p className="mt-3 text-xs text-amber-200/80">Read-only access: AI reviews and task changes are limited to workspace editors.</p>}
             <div className="mt-4 space-y-2">
-              <button type="button" onClick={runAgent} disabled={running || saved.paused} className="w-full rounded-xl bg-neutral-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-neutral-300 disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="button" onClick={runAgent} disabled={!canRun || running || saved.paused} className="w-full rounded-xl bg-neutral-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-neutral-300 disabled:cursor-not-allowed disabled:opacity-50">
                 {running ? "Reviewing records..." : saved.review ? "Run review again" : "Start AI review"}
               </button>
-              <button type="button" onClick={togglePause} disabled={running} className="w-full rounded-xl border border-white/10 px-4 py-2.5 text-xs text-slate-300 hover:border-neutral-300/30 hover:text-white disabled:opacity-40">
+              <button type="button" onClick={togglePause} disabled={!canRun || running} className="w-full rounded-xl border border-white/10 px-4 py-2.5 text-xs text-slate-300 hover:border-neutral-300/30 hover:text-white disabled:opacity-40">
                 {saved.paused ? "Resume workspace" : "Pause workspace"}
               </button>
             </div>
