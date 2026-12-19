@@ -342,6 +342,16 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
     ? Math.round((completedTasks / saved.tasks.length) * 100)
     : 0;
 
+  const startedRunIds = Array.from(new Set(
+    saved.events.filter((event) => event.eventType === "run_started").map((event) => event.runId)
+  ));
+  const interruptedRunIds = startedRunIds.filter((runId) =>
+    !saved.events.some((event) =>
+      event.runId === runId &&
+      ["run_completed", "run_partial", "run_failed"].includes(event.eventType)
+    )
+  );
+
   const assessmentState = saved.paused
     ? "New reviews paused"
     : running
@@ -883,6 +893,13 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
           <div className="rounded-2xl border border-white/[0.08] bg-[#0b1222] p-4">
             <h3 className="text-sm font-semibold text-white">Persistent run timeline</h3>
             <p className="mt-1 text-[10px] text-slate-500">Append-only events from the connected workspace.</p>
+            {interruptedRunIds.length > 0 && (
+              <div className="mt-3 rounded-lg border border-amber-300/20 bg-amber-300/[0.05] p-3">
+                <p className="text-xs font-semibold text-amber-200">Interrupted review detected</p>
+                <p className="mt-1 text-[10px] leading-4 text-slate-400">A run has a start event but no recorded terminal event. Its outcome is unknown; inspect the timeline and manually decide whether to rerun. Nothing is resumed automatically.</p>
+                <p className="mt-1 text-[10px] text-slate-500">{interruptedRunIds.length} run(s) need review.</p>
+              </div>
+            )}
             <ol className="mt-3 space-y-2">
               {saved.events.slice(-12).reverse().map((event) => (
                 <li key={event.id} className="border-l border-white/10 pl-3">
