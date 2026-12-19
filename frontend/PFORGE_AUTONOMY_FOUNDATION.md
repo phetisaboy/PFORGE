@@ -1,0 +1,79 @@
+# PFORGE autonomous assessment foundation
+
+This document describes the first independent implementation layer for PFORGE's security-assessment workflow. It is original PFORGE code and does not copy Strix source code or proprietary assets.
+
+## Implemented API foundations
+
+### Static source review
+
+`POST /api/pentest-agent/source-review`
+
+Requires a verified Supabase user and workspace membership with owner, admin, or member role.
+
+Request:
+
+```json
+{
+  "workspaceId": "workspace-uuid",
+  "files": [
+    {
+      "path": "src/example.ts",
+      "content": "source text supplied by the user"
+    }
+  ]
+}
+```
+
+The endpoint performs bounded, deterministic pattern analysis over user-supplied source text. It does not clone repositories, execute source code, install dependencies, contact external systems, or interact with a target. It reports heuristic observations as `needs_review` and `verified: false`.
+
+Limits: 1 MB request body, 25 files, 100 KB per file, 500 KB combined source, 500 findings maximum, and 20 occurrences per rule per file.
+
+Initial rules identify possible dynamic code evaluation, unsafe HTML sinks, SQL string construction, disabled TLS verification, weak hash use, wildcard cross-origin policy, embedded private-key material, and hard-coded credential-like assignments. These are review signals, not proof of exploitable vulnerabilities; false positives and false negatives are expected.
+
+### SARIF 2.1.0 preview
+
+`POST /api/pentest-agent/sarif-import`
+
+Requires a verified Supabase user and workspace membership with owner, admin, or member role.
+
+Request:
+
+```json
+{
+  "workspaceId": "workspace-uuid",
+  "sarif": {
+    "version": "2.1.0",
+    "runs": []
+  }
+}
+```
+
+The endpoint validates the SARIF version, bounds the document, and normalizes scanner results into PFORGE finding-shaped records. It does not persist them. Imported results are unverified and require human review before being saved through the existing findings API.
+
+Limits: 2 MB request body, 20 runs, 5,000 rules per run, and 1,000 normalized results.
+
+## Security and trust model
+
+- Both endpoints require verified authentication and workspace membership.
+- Both are read-only with respect to the database.
+- Neither endpoint executes user-supplied code or scanner commands.
+- Neither endpoint contacts assessment targets or follows URLs from imported data.
+- User source and SARIF content are untrusted input.
+- Scanner severity is mapped conservatively and is not treated as proof.
+- Findings remain unverified until separately reviewed and validated.
+- No new database migration or provider credential is required for these preview endpoints.
+
+## Remaining work
+
+- Add a workspace UI for selecting source files and displaying review results.
+- Add a SARIF upload/preview UI and explicit per-finding save flow.
+- Add dependency manifest analysis (package-lock, npm SBOM, CycloneDX/SPDX) with pinned advisory data and clear freshness metadata.
+- Add safe, allowlisted configuration checks with scope enforcement and strict request budgets.
+- Add regression tests for authentication, workspace isolation, malformed input, size limits, rule matching, SARIF mapping, and false-positive handling.
+- Add append-only audit events for review runs and imports.
+- Verify database migrations in the actual PFORGE Supabase project before enabling persistence features.
+- Run ESLint, TypeScript/Next.js production build, CodeQL, and authenticated multi-workspace tests before merge or release.
+
+## Capability boundary
+
+This foundation is not a live penetration-testing engine. It does not implement autonomous exploitation, credential attacks, persistence, lateral movement, or post-exploitation. It establishes authenticated, bounded source review and scanner-result ingestion as independent building blocks for a larger authorized assessment platform.
