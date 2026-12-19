@@ -7,14 +7,14 @@ Evidence reviewed: public `phetisaboy/strix` repository on `main`, its README, p
 | Strix layer | Evidence in public source/docs | PFORGE position |
 |---|---|---|
 | Autonomous agent runtime | Agent factory, root/child agent coordination, runtime, sessions, hooks and execution modules | Planning-only workflows; no autonomous target execution |
-| Agent collaboration | Agent graph, agent detail/transcript, communications and task handoff renderers | Basic agent/workflow presentation; normalized planning task model now added |
+| Agent collaboration | Agent graph, agent detail/transcript, communications and task handoff renderers | Sequential scope, evidence, finding-documentation and coordinator specialist stages; persistent review trace; no parallel agent graph or live tool handoff |
 | Human approvals | Approval state, approval history, action approval UI | Engagement stage approvals exist; task approvals now persisted and owner/admin-gated |
 | Live tool interface | Browser, HTTP proxy, terminal, sandbox, Python, file editor, web search, notes and reporting renderers | Read-only/reference panels and local simulations; no live target tools |
 | Scan modes | Quick, Standard and Deep documented | AI planner modes exist as planning depth only, not equivalent scans |
 | Specialized knowledge | Built-in and custom skills, skill categories, auto-selection | Knowledge records exist; skill catalog and retrieval remain gaps |
 | LLM configuration | Provider/model selection, effort routing, retries, timeouts, token/cost controls and extra request configuration | Server environment-based provider setup; workspace-level model controls not yet implemented |
 | MCP | Local stdio and remote HTTP MCP servers, per-run allow/exclude, allowed tool lists and notes | No MCP connection lifecycle or tool permission UI |
-| Run history and viewer | Run list, transcripts, vulnerability detail, coverage, reports and usage | Engagement history and reports exist; full run viewer/agent transcript absent |
+| Run history and viewer | Run list, transcripts, vulnerability detail, coverage, reports and usage | Workspace-scoped append-only specialist review history and activity summaries; full live transcript/run viewer remains a gap |
 | Vulnerability validation | Evidence-backed finding and PoC reporting in Strix public product claims | PFORGE findings are explicitly unverified unless evidence says otherwise |
 | Reports | Report writer, PDF, SARIF, usage and run summaries | Markdown, print-to-PDF and SARIF; normalized findings now added |
 | Cloud source upload | Source archive manifest, SHA-256 approval, include/exclude controls, upload lifecycle | No source archive upload workflow |
@@ -43,7 +43,7 @@ Evidence reviewed: public `phetisaboy/strix` repository on `main`, its README, p
 | Findings | Normalized schema/API and Pentest Workspace UI; Issues module and report/SARIF exports read normalized findings | Evidence-backed validation, deduplication and richer triage workflow |
 | Evidence | Normalized metadata API, private workspace/engagement-scoped bucket, 10 MB MIME allowlist, client SHA-256, signed file access | Malware scanning, retention automation, chain-of-custody verification and cleanup for deleted engagements |
 | Task orchestration | Planning-only task board, constrained states, database-enforced transitions, event history and owner/admin approval | Richer dependency graph, concurrency tests and workflow analytics |
-| Agent runtime | Existing advisory planner plus normalized planning task records | No target execution until separate safety, authorization and infrastructure review |
+| Agent runtime | Multi-stage specialist review of saved engagement records, coordinator synthesis, activity trace and append-only run history | Documentation-analysis orchestration only; no live target execution or tool runtime. Any future execution requires separate safety, authorization and infrastructure review |
 | Knowledge and skills | Workspace knowledge records | Versioned catalog, tagging, retrieval and safe prompt injection controls |
 | Integrations | Workspace provider registry UI/API, admin controls, requested scopes, event history and trusted connection-state guard | OAuth callbacks, token vault, webhook verification, actual provider sync and revocation |
 | Reporting | Markdown, print-to-PDF and SARIF export; normalized findings included | Normalized evidence appendix, snapshot reproducibility, templates, signed reports and delivery history |
