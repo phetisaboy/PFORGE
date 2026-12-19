@@ -441,6 +441,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
           createdAt: completedAt,
           agentsCompleted: trace.length,
           summary: asText(review.executiveSummary, "Multi-agent record review"),
+          review,
         };
 
         return {
