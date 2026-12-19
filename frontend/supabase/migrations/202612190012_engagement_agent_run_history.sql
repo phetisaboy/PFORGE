@@ -37,8 +37,8 @@ with check (
   and exists (
     select 1
     from public.engagements e
-    where e.id = engagement_id
-      and e.workspace_id = workspace_id
+    where e.id = public.engagement_agent_runs.engagement_id
+      and e.workspace_id = public.engagement_agent_runs.workspace_id
   )
 );
 
