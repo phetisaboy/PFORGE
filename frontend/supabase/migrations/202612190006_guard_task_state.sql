@@ -49,6 +49,10 @@ begin
     else array[]::text[]
   end;
 
+  if new.status = 'planning' and old.approval_status in ('pending', 'rejected') then
+    raise exception 'A pending or rejected task approval must be resolved before planning resumes.' using errcode = '22023';
+  end if;
+
   if new.status = any(allowed_next)
     and new.approval_status = case when new.status = 'awaiting_approval' then 'pending' else old.approval_status end then
     return new;
