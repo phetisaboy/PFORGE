@@ -39,11 +39,12 @@ jobs:
         with:
           category: "/language:javascript-typescript"
           upload: false
+          output: ${{ github.workspace }}/codeql-results
 
       - name: Store CodeQL SARIF results
         uses: actions/upload-artifact@v4
         with:
           name: pforge-codeql-sarif
-          path: ../results/javascript.sarif
+          path: codeql-results/javascript.sarif
           if-no-files-found: error
           retention-days: 14
