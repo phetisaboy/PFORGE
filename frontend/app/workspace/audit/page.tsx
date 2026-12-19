@@ -74,7 +74,7 @@ export default function WorkspaceAuditPage() {
       <header>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-400">PFORGE / GOVERNANCE</p>
         <h1 className="mt-2 text-3xl font-semibold text-white">Workspace audit logs</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Review metadata-only records of workspace engagement, inventory and membership changes. Audit access is limited to workspace owners and admins.</p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Review metadata-only records of engagement, inventory, membership, finding and evidence changes. Audit access is limited to workspace owners and admins.</p>
       </header>
 
       {error && <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/[0.06] p-3 text-sm text-rose-200">{error}</p>}
