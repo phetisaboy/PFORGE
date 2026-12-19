@@ -10,8 +10,8 @@ const sections = [
   { label: "Audit Logs", href: "/settings/audit", description: "Workspace activity history" },
   { label: "Members", href: "/settings/members", description: "People, roles and permissions" },
   { label: "Trust Page", href: "/settings/trust", description: "Security and privacy information" },
-  { label: "Billing", href: "/modules?view=billing", description: "Credits, usage and billing" },
-  { label: "Help & Support", href: "/modules?view=support", description: "Help and support requests" },
+  { label: "Billing", href: "/settings/billing", description: "Credits, usage and billing" },
+  { label: "Help & Support", href: "/settings/support", description: "Help and support requests" },
 ];
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {
