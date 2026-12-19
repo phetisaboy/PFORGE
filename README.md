@@ -9,7 +9,7 @@ PFORGE is an AI-assisted security workspace for organizing authorized security a
 
 ## Current implementation
 
-The active application is a Next.js App Router application using TypeScript, React, Tailwind CSS and Supabase Auth/Postgres. The current implementation is being developed on the `feature/supabase-foundation` branch.
+The active application is a Next.js App Router application using TypeScript, React, Tailwind CSS and Supabase Auth/Postgres. The current implementation is being developed on the `feature/strix-parity-foundation` branch.
 
 | Area | Current capability |
 |---|---|
@@ -18,11 +18,11 @@ The active application is a Next.js App Router application using TypeScript, Rea
 | Permissions | Workspace membership, owner/admin/member/viewer roles, server-checked role changes and role-change audit history |
 | Engagements | Workspace-scoped engagement records with CRUD APIs and RLS |
 | AI planning | DeepSeek-backed planning-only assistant with Quick, Standard and Deep planning depth |
-| Evidence and findings | User-supplied evidence notes and finding records associated with engagements |
+| Evidence and findings | Workspace-scoped finding/evidence records, private evidence file storage, SHA-256 digests and explicit unverified provenance |
 | History | Workspace-scoped Past Runs view |
 | Reporting | Markdown export, printable browser-to-PDF output and SARIF 2.1.0 export |
-| Audit | Owner/admin-only metadata audit trail for engagement, inventory and membership changes |
-| Inventory | Workspace-scoped module records for repositories, domains, perimeter, assets, supply chain, containers, knowledge, integrations, onboarding and PR review notes |
+| Audit | Owner/admin-only metadata audit trail for engagement, inventory, membership, findings and evidence changes |
+| Inventory | Workspace-scoped records for repositories, domains, perimeter, assets, supply chain, containers, knowledge, onboarding and PR review notes; integrations use a separate registry foundation |
 | Quality | ESLint, production build, authentication/workspace smoke tests and CodeQL workflow |
 
 ## Responsible-use boundary
