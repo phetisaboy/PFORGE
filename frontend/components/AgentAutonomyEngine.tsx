@@ -31,6 +31,13 @@ type AgentReview = {
   }>;
 };
 
+type RunHistoryItem = {
+  id: string;
+  createdAt: string;
+  agentsCompleted: number;
+  summary: string;
+};
+
 type SavedState = {
   lifecycleVersion?: number;
   tasks: Task[];
@@ -38,6 +45,7 @@ type SavedState = {
   lastRun: string | null;
   runCount: number;
   paused: boolean;
+  history: RunHistoryItem[];
 };
 
 type Props = {
@@ -52,6 +60,7 @@ const EMPTY_STATE: SavedState = {
   lastRun: null,
   runCount: 0,
   paused: false,
+  history: [],
 };
 
 function makeId() {
@@ -176,6 +185,88 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
       setError("The browser could not save this agent workspace.");
     }
   }, [saved, storageKey, loaded]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  /* eslint-disable react-hooks/set-state-in-effect -- Restore workspace-scoped agent run history after local state is hydrated. */
+  useEffect(() => {
+    if (!loaded || !workspaceId || engagementId === "unknown-engagement") return;
+    let cancelled = false;
+
+    async function loadRunHistory() {
+      try {
+        const query = new URLSearchParams({ workspaceId, engagementId });
+        const response = await fetch(`/api/pentest-agent/orchestrate?${query.toString()}`, { cache: "no-store" });
+        if (!response.ok) return;
+        const payload = await response.json() as { runs?: Array<Record<string, unknown>> };
+        if (cancelled || !Array.isArray(payload.runs)) return;
+
+        const history: RunHistoryItem[] = payload.runs.slice(0, 30).map((entry) => {
+          const result = asRecord(entry.result);
+          const review = asRecord(result.review);
+          const trace = Array.isArray(result.agentTrace)
+            ? result.agentTrace
+            : Array.isArray(review.agentTrace) ? review.agentTrace : [];
+          return {
+            id: asText(entry.id, makeId()),
+            createdAt: asText(entry.created_at, asText(result.completedAt, "")),
+            agentsCompleted: trace.length,
+            summary: asText(review.executiveSummary, "Multi-agent record review"),
+          };
+        });
+
+        const latest = payload.runs[0];
+        if (!latest) {
+          setSaved((previous) => ({ ...previous, history }));
+          return;
+        }
+
+        const latestResult = asRecord(latest.result);
+        const latestReview = asRecord(latestResult.review);
+        const traceSource = Array.isArray(latestReview.agentTrace) ? latestReview.agentTrace : [];
+        const agentTrace = traceSource.slice(0, 8).map((entry) => {
+          const agent = asRecord(entry);
+          return {
+            agentId: asText(agent.agentId, "specialist"),
+            name: asText(agent.name, "Specialist agent"),
+            status: asText(agent.status, "completed"),
+            summary: asText(agent.summary, "Review completed."),
+          };
+        });
+        const restoredReview: AgentReview = {
+          executiveSummary: asText(latestReview.executiveSummary),
+          scopeReview: latestReview.scopeReview ?? "",
+          evidenceReview: latestReview.evidenceReview ?? "",
+          findingReviews: latestReview.findingReviews ?? [],
+          reportDraft: asText(latestReview.reportDraft),
+          agentTrace,
+          nextActions: Array.isArray(latestReview.nextActions) ? latestReview.nextActions as AgentReview["nextActions"] : [],
+        };
+        const restoredTasks: Task[] = (restoredReview.nextActions ?? []).map((action, index) => ({
+          id: `${asText(latest.id, "run")}-${index}`,
+          title: asText(action.title, "Review recommended action"),
+          description: asText(action.reason, "Human review required."),
+          priority: normalizePriority(action.priority),
+          status: "pending",
+          humanReviewRequired: true,
+        }));
+
+        if (cancelled) return;
+        setSaved((previous) => ({
+          ...previous,
+          review: restoredReview,
+          tasks: previous.tasks.length ? previous.tasks : restoredTasks,
+          lastRun: asText(latest.created_at, asText(latestResult.completedAt, previous.lastRun || "")) || null,
+          runCount: Math.max(previous.runCount, payload.runs?.length || 0),
+          history,
+        }));
+      } catch {
+        // History remains optional until the migration is applied to the connected Supabase project.
+      }
+    }
+
+    void loadRunHistory();
+    return () => { cancelled = true; };
+  }, [loaded, workspaceId, engagementId]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const name = asText(record.name, "Untitled engagement");
@@ -318,12 +409,23 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
           (task) => !generatedTitles.has(task.title.trim().toLowerCase())
         );
 
+        const completedAt = asText(resultRoot.completedAt, new Date().toISOString());
+        const runId = asText(resultRoot.runId, makeId());
+        const trace = Array.isArray(review.agentTrace) ? review.agentTrace : [];
+        const historyItem: RunHistoryItem = {
+          id: runId,
+          createdAt: completedAt,
+          agentsCompleted: trace.length,
+          summary: asText(review.executiveSummary, "Multi-agent record review"),
+        };
+
         return {
           tasks: [...mergedTasks, ...retainedTasks],
           review,
-          lastRun: new Date().toISOString(),
+          lastRun: completedAt,
           runCount: previous.runCount + 1,
           paused: false,
+          history: [historyItem, ...previous.history.filter((item) => item.id !== runId)].slice(0, 30),
         };
       });
 
@@ -684,6 +786,19 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Current activity</p>
               <p className="mt-1 text-xs text-slate-300">{running ? "Analysing saved engagement records..." : saved.lastRun ? `Last review: ${new Date(saved.lastRun).toLocaleString()}` : "Waiting for first review"}</p>
               <p className="mt-2 text-[10px] text-slate-500">{inProgressTasks} in progress - {awaitingApprovalTasks} awaiting approval - {blockedTasks} blocked - {saved.tasks.filter((task) => task.status === "pending").length} pending</p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0b1222] p-4">
+            <h3 className="text-sm font-semibold text-white">Recent run history</h3>
+            <div className="mt-3 space-y-2">
+              {saved.history.length ? saved.history.slice(0, 5).map((item) => (
+                <div key={item.id} className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-2.5">
+                  <p className="text-[11px] font-medium text-slate-200">{item.agentsCompleted} specialist agents completed</p>
+                  <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-slate-400">{item.summary}</p>
+                  <p className="mt-1 text-[10px] text-slate-500">{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Date unavailable"}</p>
+                </div>
+              )) : <p className="text-xs text-slate-500">No saved review runs yet.</p>}
             </div>
           </div>
 
