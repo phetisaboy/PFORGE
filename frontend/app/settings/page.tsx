@@ -95,7 +95,7 @@ export default function SettingsPage() {
       <header>
         <h2 className="text-xl font-semibold text-white">General</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-          Configure workspace selection, interface preferences and server-side provider settings.
+          Configure workspace selection and interface preferences. Provider credentials remain in server-side environment configuration.
         </p>
       </header>
 
@@ -109,16 +109,16 @@ export default function SettingsPage() {
               Current application environment.
             </p>
           </div>
-          <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-            Local environment
+          <span className="rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-slate-400">
+            Workspace
           </span>
         </div>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <StatusCard
-            label="Application"
-            value="PROBEFORGE"
-            detail="AI Security Workstation"
+            label="Workspace access"
+            value="Authenticated"
+            detail="Managed through Supabase Auth and Row Level Security"
           />
           <StatusCard
             label="Preferences"
