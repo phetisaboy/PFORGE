@@ -398,6 +398,16 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
         ? rawRecommendations
         : [];
 
+      review.nextActions = recommendations.map((item) => {
+        const recommendation = typeof item === "string" ? { title: item } : asRecord(item);
+        return {
+          title: asText(recommendation.title ?? recommendation.action ?? recommendation.name, "Review recommended action"),
+          reason: asText(recommendation.description ?? recommendation.rationale ?? recommendation.reason, "Human review required."),
+          priority: asText(recommendation.priority, "medium"),
+          approvalRequired: recommendation.approvalRequired !== false,
+        };
+      });
+
       const generatedTasks: Task[] = recommendations.map((item): Task => {
         const recommendation = typeof item === "string"
           ? { title: item }
