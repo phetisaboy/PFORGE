@@ -89,3 +89,71 @@ export function cleanRecordText(value: unknown, maxLength: number): string | nul
   const cleaned = value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim();
   return cleaned.length <= maxLength ? cleaned : null;
 }
+
+export const TASK_TYPES = [
+  "scope_review",
+  "planning",
+  "evidence_review",
+  "reporting",
+] as const;
+
+export const TASK_STATUSES = [
+  "queued",
+  "planning",
+  "awaiting_approval",
+  "paused",
+  "completed",
+  "failed",
+  "cancelled",
+] as const;
+
+export const TASK_APPROVAL_STATUSES = [
+  "not_required",
+  "pending",
+  "approved",
+  "rejected",
+] as const;
+
+export const PLANNING_AGENTS = [
+  "coordinator",
+  "scope_reviewer",
+  "planner",
+  "evidence_reviewer",
+  "report_writer",
+] as const;
+
+export type PlanningTaskType = (typeof TASK_TYPES)[number];
+export type PlanningTaskStatus = (typeof TASK_STATUSES)[number];
+export type PlanningTaskApprovalStatus = (typeof TASK_APPROVAL_STATUSES)[number];
+export type PlanningAgent = (typeof PLANNING_AGENTS)[number];
+
+export type EngagementTask = {
+  id: string;
+  workspace_id: string;
+  engagement_id: string;
+  parent_task_id: string | null;
+  created_by: string;
+  title: string;
+  description: string;
+  task_type: PlanningTaskType;
+  status: PlanningTaskStatus;
+  approval_status: PlanningTaskApprovalStatus;
+  execution_mode: "planning_only";
+  assigned_agent: PlanningAgent;
+  result_summary: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+};
+
+export type EngagementTaskEvent = {
+  id: number;
+  workspace_id: string;
+  task_id: string;
+  actor_user_id: string | null;
+  event_type: "created" | "status_changed" | "approval_changed" | "updated" | "deleted";
+  previous_status: string | null;
+  new_status: string | null;
+  summary: string;
+  created_at: string;
+};
