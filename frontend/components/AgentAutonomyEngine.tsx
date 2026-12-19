@@ -498,7 +498,17 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
       }).filter((task) => task.title.trim().length > 0);
 
       const persistedTasks: Task[] = [];
+      const existingResponse = await fetch(`/api/engagement-tasks?workspaceId=${encodeURIComponent(workspaceId)}&engagementId=${encodeURIComponent(engagementId)}`, { cache: "no-store" });
+      const existingPayload = existingResponse.ok
+        ? await existingResponse.json() as { tasks?: Array<Record<string, unknown>> }
+        : null;
+      const existingTasks = Array.isArray(existingPayload?.tasks) ? existingPayload.tasks : [];
       for (const task of generatedTasks) {
+        const existing = existingTasks.find((item) => asText(item.title).trim().toLowerCase() === task.title.trim().toLowerCase());
+        if (existing) {
+          persistedTasks.push(mapCloudTask(existing));
+          continue;
+        }
         const createResponse = await fetch("/api/engagement-tasks", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -570,33 +580,28 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
     if (!canRun) return;
     const current = saved.tasks.find((task) => task.id === id);
     if (!current) return;
-    const response = await fetch("/api/engagement-tasks", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id,
-        workspaceId,
-        ...(status === "completed"
-          ? { approvalStatus: "approved" }
-          : { status: cloudStatusForTask(status) }),
-      }),
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      setError(asText(payload.error, "The task update was rejected by workspace permissions or task-state rules."));
-      return;
-    }
-    if (status === "completed") {
-      const completeResponse = await fetch("/api/engagement-tasks", {
+    const patchTask = async (change: Record<string, unknown>) => {
+      const result = await fetch("/api/engagement-tasks", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, workspaceId, status: "completed" }),
+        body: JSON.stringify({ id, workspaceId, ...change }),
       });
-      if (!completeResponse.ok) {
-        const completeError = await completeResponse.json().catch(() => ({}));
-        setError(asText(completeError.error, "Approval was recorded, but task completion could not be saved."));
-        return;
+      const body = await result.json().catch(() => ({}));
+      if (!result.ok) throw new Error(asText(body.error, "The task update was rejected by workspace permissions or task-state rules."));
+    };
+    try {
+      if (status === "awaiting_approval" && current.status === "pending") {
+        await patchTask({ status: "planning" });
+        await patchTask({ status: "awaiting_approval" });
+      } else if (status === "completed") {
+        await patchTask({ approvalStatus: "approved" });
+        await patchTask({ status: "completed" });
+      } else {
+        await patchTask({ status: cloudStatusForTask(status) });
       }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "The task update could not be saved.");
+      return;
     }
     setSaved((previous) => ({
       ...previous,
@@ -790,13 +795,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
                       {task.humanReviewRequired && <p className="mt-2 text-xs text-amber-300/80">{task.status === "awaiting_approval" ? "Marked as awaiting human review in this browser." : task.status === "completed" ? "Marked complete in this browser after human review." : "Human review is required before marking this task complete."}</p>}
                       {canRun && <div className="mt-3 flex flex-wrap gap-2">
                         {task.status === "completed" ? (
-                          <button
-                            type="button"
-                            onClick={() => updateTask(task.id, "pending")}
-                            className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/5"
-                          >
-                            Reopen task
-                          </button>
+                          <span className="text-xs text-emerald-300">Completed · immutable task history</span>
                         ) : (
                           <>
                             {task.status !== "in_progress" && (
