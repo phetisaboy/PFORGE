@@ -50,11 +50,9 @@ create table if not exists public.engagement_task_events (
   previous_status text,
   new_status text,
   summary text not null check (char_length(summary) <= 240),
-  created_at timestamptz not null default now(),
-  constraint engagement_task_events_task_workspace_fk
-    foreign key (task_id, workspace_id)
-    references public.engagement_tasks(id, workspace_id) on delete cascade
+  created_at timestamptz not null default now()
 );
+-- Task event history intentionally survives task deletion; task_id is a historical identifier.
 
 create index if not exists engagement_task_events_workspace_created_idx
   on public.engagement_task_events(workspace_id, created_at desc);
@@ -180,4 +178,3 @@ grant update (
   assigned_agent, result_summary, metadata
 ) on public.engagement_tasks to authenticated;
 grant delete on public.engagement_tasks to authenticated;
-grant usage, select on sequence public.engagement_task_events_id_seq to authenticated;
