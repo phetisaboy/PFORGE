@@ -70,7 +70,9 @@ export default function EngagementTaskBoard({
     }
   }, [workspaceId, engagementId]);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Load persisted workspace records when the selected engagement changes. */
   useEffect(() => { void load(); }, [load]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
