@@ -19,8 +19,10 @@ type AgentReview = {
   nextActions?: Array<{
     title?: string;
     description?: string;
+    reason?: string;
     priority?: string;
     rationale?: string;
+    approvalRequired?: boolean;
   }>;
   reportDraft?: string;
   agentTrace?: Array<{
