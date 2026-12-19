@@ -78,6 +78,10 @@ begin
       raise exception 'Invalid task state transition.' using errcode = '22023';
     end if;
 
+    if next_status = 'planning' and current_task.approval_status in ('pending', 'rejected') then
+      raise exception 'A pending or rejected task approval must be resolved before planning resumes.' using errcode = '22023';
+    end if;
+
     resolved_status := next_status;
     if next_status = 'awaiting_approval' then
       resolved_approval := 'pending';
