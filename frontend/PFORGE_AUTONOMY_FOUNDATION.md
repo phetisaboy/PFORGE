@@ -24,7 +24,7 @@ Request:
 }
 ```
 
-The endpoint performs bounded, deterministic pattern analysis over user-supplied source text. It does not clone repositories, execute source code, install dependencies, contact external systems, or interact with a target. It reports heuristic observations as `needs_review` and `verified: false`.
+The endpoint performs bounded, deterministic pattern analysis over user-supplied source text. Request bodies are consumed as a stream and stopped at the byte limit, rather than fully buffered before the limit is checked. It does not clone repositories, execute source code, install dependencies, contact external systems, or interact with a target. It reports heuristic observations as `needs_review` and `verified: false`.
 
 Limits: 1 MB request body, 25 files, 100 KB per file, 500 KB combined source, 500 findings maximum, and 20 occurrences per rule per file.
 
@@ -48,7 +48,7 @@ Request:
 }
 ```
 
-The endpoint validates the SARIF version, bounds the document, and normalizes scanner results into PFORGE finding-shaped records. It does not persist them. Imported results are unverified and require human review before being saved through the existing findings API.
+The endpoint validates the SARIF version, enforces its byte limit while streaming the request body, and normalizes scanner results into PFORGE finding-shaped records. It does not persist them. Imported results are unverified and require human review before being saved through the existing findings API.
 
 Limits: 2 MB request body, 20 runs, 5,000 rules per run, and 1,000 normalized results.
 
@@ -65,12 +65,13 @@ Limits: 2 MB request body, 20 runs, 5,000 rules per run, and 1,000 normalized re
 
 ## Remaining work
 
-- The Pentest Workspace now has a Source & SARIF Review view. It accepts pasted source text for one file and pasted SARIF JSON, then displays unverified preview results.
-- Add multi-file selection/upload and an explicit per-finding save flow into the existing findings register.
-- Add dependency manifest analysis (package-lock, npm SBOM, CycloneDX/SPDX) with pinned advisory data and clear freshness metadata.
-- Add safe, allowlisted configuration checks with scope enforcement and strict request budgets.
-- Add regression tests for authentication, workspace isolation, malformed input, size limits, rule matching, SARIF mapping, and false-positive handling.
-- Add append-only audit events for review runs and imports.
+- The Pentest Workspace supports pasted source, multi-file selection/upload, SARIF preview, and explicit per-finding saves. Uploaded files can be reviewed without requiring text in the paste box.
+- CI smoke tests now assert that both new review APIs reject unauthenticated requests.
+- Request-size enforcement now reads streams incrementally and stops when the byte budget is exceeded, avoiding an unbounded `request.text()` buffer before validation.
+- Add dependency manifest analysis (package-lock, npm SBOM, CycloneDX/SPDX) with a maintained advisory source, pinned data version, and explicit freshness metadata; do not label inventory-only output as vulnerability analysis.
+- Add local-only configuration review for explicitly supported files. Any future remote checks must require an allowlisted scope, explicit approval, and strict request budgets; no arbitrary URL probing.
+- Add authenticated multi-workspace regression tests for allowed and denied memberships, malformed input, byte limits, rule matching, SARIF mapping, and false-positive handling.
+- Add dedicated append-only audit events for source-review and SARIF-import actions. The existing workspace audit trail covers other entity changes and should not be misrepresented as covering these review events.
 - Verify database migrations in the actual PFORGE Supabase project before enabling persistence features.
 - Run ESLint, TypeScript/Next.js production build, CodeQL, and authenticated multi-workspace tests before merge or release.
 
