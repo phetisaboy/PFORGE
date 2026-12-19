@@ -69,7 +69,7 @@ Never place Supabase service-role keys, OAuth client secrets or AI provider keys
 
 PFORGE is under active development. Passing CI confirms the checks executed by GitHub Actions; it does not prove live Supabase signup, email delivery, OAuth, multi-user tenant isolation, or third-party integration setup. Those require live tests with separate accounts and configured provider credentials.
 
-Features such as real-time live assessment execution, external API key management, webhook delivery, automated repository PR review, email invitations and billing require additional implementation and provider setup. They are not implied by the current planning and record-management features.
+Features such as real-time live assessment execution, external API key management, webhook delivery, automated repository PR review, email invitations and billing require additional implementation and provider setup. Application-level per-user AI rate limits and usage metering are also not implemented yet; configure provider spend controls and add quotas before production. These capabilities are not implied by the current planning and record-management features.
 
 ## License
 
