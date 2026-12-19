@@ -65,8 +65,8 @@ Limits: 2 MB request body, 20 runs, 5,000 rules per run, and 1,000 normalized re
 
 ## Remaining work
 
-- Add a workspace UI for selecting source files and displaying review results.
-- Add a SARIF upload/preview UI and explicit per-finding save flow.
+- The Pentest Workspace now has a Source & SARIF Review view. It accepts pasted source text for one file and pasted SARIF JSON, then displays unverified preview results.
+- Add multi-file selection/upload and an explicit per-finding save flow into the existing findings register.
 - Add dependency manifest analysis (package-lock, npm SBOM, CycloneDX/SPDX) with pinned advisory data and clear freshness metadata.
 - Add safe, allowlisted configuration checks with scope enforcement and strict request budgets.
 - Add regression tests for authentication, workspace isolation, malformed input, size limits, rule matching, SARIF mapping, and false-positive handling.
