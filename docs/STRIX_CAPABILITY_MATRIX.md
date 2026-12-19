@@ -68,3 +68,8 @@ Evidence reviewed: public `phetisaboy/strix` repository on `main`, its README, p
 ## Completion gate
 
 The foundation is not complete until the schema, API, UI, authorization tests, state-transition tests, lint, TypeScript and production build are verified. Cloud-only Strix settings and every interactive control visible in the screenshots must be inventoried separately. Anything unavailable or unsafe to reproduce must be marked as a gap, not faked.
+
+
+### Workspace task persistence
+
+The specialist review's recommended actions are stored in the existing workspace-scoped `engagement_tasks` system rather than being browser-only tasks. The UI hydrates tasks from the workspace API, deduplicates recommendations against existing task titles, and records allowed state transitions in the database event history. Approval decisions remain owner/admin-controlled; a member can request approval but cannot approve their own task. Interrupted agent runs are detected from the separate append-only run-event timeline and are never automatically replayed.
