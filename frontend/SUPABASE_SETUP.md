@@ -126,7 +126,7 @@ GitHub Actions runs on pushes to `main` and `feature/**` branches and on pull re
 - An unauthenticated request to `/dashboard` redirects to `/login`.
 - Unauthenticated requests to the workspace and engagement APIs return HTTP 401.
 - Core security response headers are present.
-- Private Reports, Past Runs, and Members pages redirect unauthenticated visitors to login.
+- Dashboard, Reports, Past Runs, Members, Audit Logs, Settings, CTF Arena, Modules, Pentests and Account pages redirect unauthenticated visitors to login.
 - Pentest planning, agent orchestration, workspace member, audit log, and workspace APIs reject unauthenticated requests.
 
 The CI job uses placeholder public Supabase environment values and does not connect to the real PFORGE database or use credentials. CodeQL also runs JavaScript/TypeScript static analysis on pushes, pull requests, and a weekly schedule. These automated checks verify static code patterns and unauthenticated boundaries only. They do **not** prove email delivery, signup confirmation, authenticated login, OAuth provider setup, password recovery, profile updates, workspace creation against the live database, module-record persistence against the live database, or cross-workspace RLS isolation. Those still require live tests with separate test accounts in the PFORGE Supabase project before production deployment.
