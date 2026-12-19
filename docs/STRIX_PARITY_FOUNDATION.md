@@ -17,8 +17,8 @@
 | Identity and sessions | Supabase Auth, server-verified user helper, OAuth configuration | Foundation present; live provider verification remains separate |
 | Workspaces and roles | Workspace provisioning, membership roles, server-side role checks, RLS | Foundation present |
 | Engagements | Workspace-scoped CRUD and legacy import handling | Foundation present |
-| AI assessment | DeepSeek-backed analysis of supplied engagement records | Advisory/documentation workflow; not live scanning |
-| Agent workflow | Intake, scope review, planning, evidence, findings, report stages | Partial; several stages review records rather than execute agents |
+| AI assessment | DeepSeek-backed specialist stages for scope, evidence, finding documentation and report coordination; workspace-scoped run history | Multi-agent record analysis only; not live scanning or exploit validation |
+| Agent workflow | Intake, scope, evidence and finding-documentation specialist stages, coordinator synthesis, task recommendations, activity trace and persisted review history | Partial; sequential specialist analysis of saved records, not a live agent graph or target execution runtime |
 | Findings and issues | Finding records can be read from engagement data and filtered | Partial; no complete finding lifecycle or validation engine |
 | Evidence | Normalized evidence metadata/API, private workspace-scoped object bucket, SHA-256 hashing and short-lived signed access | Partial; malware scanning, retention automation and full chain-of-custody remain gaps |
 | Reports | Markdown, print-to-PDF, SARIF export | Partial; report templates and delivery workflows need parity review |
