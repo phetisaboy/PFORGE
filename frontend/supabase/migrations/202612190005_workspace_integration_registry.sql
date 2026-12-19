@@ -15,8 +15,6 @@ create table if not exists public.workspace_integrations (
   sync_enabled boolean not null default false,
   last_sync_at timestamptz,
   last_error text not null default '' check (char_length(last_error) <= 1000),
-  safe_config jsonb not null default '{}'::jsonb
-    check (jsonb_typeof(safe_config) = 'object' and pg_column_size(safe_config) <= 65536),
   created_by uuid not null references auth.users(id) on delete restrict,
   updated_by uuid not null references auth.users(id) on delete restrict,
   created_at timestamptz not null default now(),
@@ -76,7 +74,8 @@ begin
         using errcode = '42501';
     end if;
     if TG_OP = 'UPDATE' and (
-      new.connection_status = 'connected'
+      new.connection_status not in ('pending', 'disconnected')
+      or (new.sync_enabled and new.connection_status <> 'connected')
       or new.last_sync_at is distinct from old.last_sync_at
       or new.external_account_label is distinct from old.external_account_label
       or new.last_error is distinct from old.last_error
@@ -187,11 +186,9 @@ revoke all privileges on table public.workspace_integrations, public.workspace_i
 
 grant select on table public.workspace_integrations, public.workspace_integration_events to authenticated;
 grant insert (
-  workspace_id, provider, connection_label, created_by, updated_by,
-  safe_config
+  workspace_id, provider, connection_label, created_by, updated_by
 ) on public.workspace_integrations to authenticated;
 grant update (
-  connection_label, scopes, sync_enabled, safe_config,
-  connection_status, updated_by
+  connection_label, scopes, sync_enabled, connection_status, updated_by
 ) on public.workspace_integrations to authenticated;
 grant delete on public.workspace_integrations to authenticated;
