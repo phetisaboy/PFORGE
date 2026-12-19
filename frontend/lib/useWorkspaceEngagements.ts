@@ -10,7 +10,7 @@ export type WorkspaceEngagementRecord = {
   data: Record<string, unknown>;
 };
 
-type Workspace = { id: string; name: string };
+type Workspace = { id: string; name: string; role: string };
 type StorageMode = "loading" | "cloud" | "local";
 
 const LEGACY_KEY = "probeforge-ai-pentest-agent-v1";
