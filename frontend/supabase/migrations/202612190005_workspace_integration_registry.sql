@@ -186,7 +186,7 @@ revoke all privileges on table public.workspace_integrations, public.workspace_i
 
 grant select on table public.workspace_integrations, public.workspace_integration_events to authenticated;
 grant insert (
-  workspace_id, provider, connection_label, created_by, updated_by
+  workspace_id, provider, connection_label, scopes, created_by, updated_by
 ) on public.workspace_integrations to authenticated;
 grant update (
   connection_label, scopes, sync_enabled, connection_status, updated_by
