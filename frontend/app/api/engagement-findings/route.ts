@@ -3,13 +3,13 @@ import { createClient, getVerifiedUser } from "@/lib/supabase/server";
 import {
   FINDING_SEVERITIES,
   FINDING_STATUSES,
-  FINDING_SOURCE_TYPES,
   cleanRecordText,
   isPlainRecord,
   isUuid,
 } from "@/lib/security-records";
 
 const MAX_BODY_LENGTH = 24_000;
+const CLIENT_FINDING_SOURCE_TYPES = ["user_supplied", "ai_assisted", "imported"] as const;
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
 
 function fail(message: string, status: number) {
@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
   if (!FINDING_STATUSES.includes(status as typeof FINDING_STATUSES[number])) {
     return fail("Invalid finding status.", 400);
   }
-  if (!FINDING_SOURCE_TYPES.includes(sourceType as typeof FINDING_SOURCE_TYPES[number])) {
+  if (!CLIENT_FINDING_SOURCE_TYPES.includes(sourceType as typeof CLIENT_FINDING_SOURCE_TYPES[number])) {
     return fail("Invalid finding source type.", 400);
   }
   if (confidence !== null && (typeof confidence !== "number" || !Number.isFinite(confidence) || confidence < 0 || confidence > 1)) {
@@ -166,7 +166,7 @@ export async function PATCH(request: NextRequest) {
     updates.status = body.status;
   }
   if (body.sourceType !== undefined) {
-    if (!FINDING_SOURCE_TYPES.includes(body.sourceType as typeof FINDING_SOURCE_TYPES[number])) return fail("Invalid finding source type.", 400);
+    if (!CLIENT_FINDING_SOURCE_TYPES.includes(body.sourceType as typeof CLIENT_FINDING_SOURCE_TYPES[number])) return fail("Invalid finding source type. Tool-verified provenance is reserved for trusted server-side validation.", 400);
     updates.source_type = body.sourceType;
   }
   if (body.confidence !== undefined) {
