@@ -48,7 +48,7 @@ Request:
 }
 ```
 
-The endpoint validates the SARIF version, enforces its byte limit while streaming the request body, and normalizes scanner results into PFORGE finding-shaped records. It does not persist them. Imported results are unverified and require human review before being saved through the existing findings API.
+The endpoint validates the SARIF version, enforces its byte limit while streaming the request body, and normalizes scanner results into PFORGE finding-shaped records. Where SARIF supplies the `security-severity` numeric property, the preview uses it before falling back to the SARIF result level. It does not persist them. Imported results are unverified and require human review before being saved through the existing findings API.
 
 Limits: 2 MB request body, 20 runs, 5,000 rules per run, and 1,000 normalized results.
 
@@ -66,9 +66,9 @@ Limits: 2 MB request body, 20 runs, 5,000 rules per run, and 1,000 normalized re
 ## Remaining work
 
 - The Pentest Workspace supports pasted source, multi-file selection/upload, SARIF preview, and explicit per-finding saves. Uploaded files can be reviewed without requiring text in the paste box.
-- CI smoke tests now assert that both new review APIs reject unauthenticated requests.
+- CI smoke tests now assert that both new review APIs reject unauthenticated requests.\n- CI runs `npm audit` against the configured npm registry and uploads a 14-day dependency report artifact with the query timestamp, registry, dependency counts, advisory severity, affected ranges, and available-fix metadata. High and critical advisories fail the job. This is a time-of-run registry audit, not a permanently pinned advisory snapshot.\n- SARIF severity normalization now honors the numeric `security-severity` property when present, then falls back to the SARIF result level.
 - Request-size enforcement now reads streams incrementally and stops when the byte budget is exceeded, avoiding an unbounded `request.text()` buffer before validation.
-- Add dependency manifest analysis (package-lock, npm SBOM, CycloneDX/SPDX) with a maintained advisory source, pinned data version, and explicit freshness metadata; do not label inventory-only output as vulnerability analysis.
+- Expand dependency analysis to CycloneDX/SPDX and add a reproducible, pinned advisory snapshot if offline/reproducible historical comparisons are required; the current npm audit report is registry-backed and timestamped.
 - Add local-only configuration review for explicitly supported files. Any future remote checks must require an allowlisted scope, explicit approval, and strict request budgets; no arbitrary URL probing.
 - Add authenticated multi-workspace regression tests for allowed and denied memberships, malformed input, byte limits, rule matching, SARIF mapping, and false-positive handling.
 - Add dedicated append-only audit events for source-review and SARIF-import actions. The existing workspace audit trail covers other entity changes and should not be misrepresented as covering these review events.
