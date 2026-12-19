@@ -127,6 +127,9 @@ export async function PATCH(request: NextRequest) {
   const body = parsed.body;
   if (!isUuid(body.id) || !isUuid(body.workspaceId)) return fail("Valid task id and workspaceId values are required.", 400);
 
+  const user = await getVerifiedUser();
+  if (!user) return fail("Authentication required.", 401);
+
   const supabase = await createClient();
   const { data: current, error: readError } = await supabase
     .from("engagement_tasks")
@@ -165,8 +168,23 @@ export async function PATCH(request: NextRequest) {
 
   const nextApproval = body.approvalStatus;
   const nextStatus = body.status;
+  if (nextApproval !== undefined && nextStatus !== undefined) {
+    return fail("Submit approval decisions separately from ordinary status changes.", 400);
+  }
   if (nextApproval !== undefined && !oneOf(nextApproval, APPROVALS)) return fail("Invalid approval status.", 400);
   if (nextStatus !== undefined && !oneOf(nextStatus, STATUSES)) return fail("Invalid task status.", 400);
+
+  if (nextApproval === "approved" || nextApproval === "rejected") {
+    const { data: membership, error: membershipError } = await supabase
+      .from("workspace_members")
+      .select("role")
+      .eq("workspace_id", body.workspaceId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (membershipError || !membership || !["owner", "admin"].includes(membership.role)) {
+      return fail("Only workspace owners and admins can approve or reject planning tasks.", 403);
+    }
+  }
 
   if (nextApproval === "approved") {
     if (current.status !== "awaiting_approval" || current.approval_status !== "pending") {
@@ -181,10 +199,7 @@ export async function PATCH(request: NextRequest) {
     updates.approval_status = "rejected";
     updates.status = "paused";
   } else if (nextApproval !== undefined) {
-    if (nextApproval === "pending" && current.approval_status !== "pending") {
-      return fail("Request approval by creating a task with approvalRequired=true.", 409);
-    }
-    updates.approval_status = nextApproval;
+    return fail("Approval can only be changed through an owner/admin approval decision.", 409);
   }
 
   if (nextStatus !== undefined && nextApproval === undefined) {
