@@ -23,6 +23,12 @@ type AgentReview = {
     rationale?: string;
   }>;
   reportDraft?: string;
+  agentTrace?: Array<{
+    agentId: string;
+    name: string;
+    status: string;
+    summary: string;
+  }>;
 };
 
 type SavedState = {
@@ -251,6 +257,17 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
         evidenceReview: reviewRoot.evidenceReview ?? reviewRoot.evidence_review ?? "",
         findingReviews: reviewRoot.findingReviews ?? reviewRoot.finding_reviews ?? "",
         reportDraft: asText(reviewRoot.reportDraft ?? reviewRoot.report_draft),
+        agentTrace: Array.isArray(reviewRoot.agentTrace)
+          ? reviewRoot.agentTrace.slice(0, 8).map((entry) => {
+              const agent = asRecord(entry);
+              return {
+                agentId: asText(agent.agentId, "specialist"),
+                name: asText(agent.name, "Specialist agent"),
+                status: asText(agent.status, "completed"),
+                summary: asText(agent.summary, "Review completed."),
+              };
+            })
+          : [],
         nextActions: [],
       };
 
@@ -310,7 +327,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
         };
       });
 
-      setNotice("Agent review saved. Recommendations remain subject to human review.");
+      setNotice("Multi-agent review completed. Specialist recommendations remain subject to human review.");
       setActiveView("overview");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unexpected orchestration error.");
@@ -582,6 +599,28 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
 
           {activeView === "review" && (
             <div className="space-y-3">
+              <article className="rounded-2xl border border-white/[0.08] bg-[#0b1222] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-white">Specialist agent activity</h3>
+                  <span className="text-[10px] uppercase tracking-wider text-neutral-300">Multi-agent review</span>
+                </div>
+                {saved.review?.agentTrace?.length ? (
+                  <ol className="mt-4 space-y-3">
+                    {saved.review.agentTrace.map((agent) => (
+                      <li key={agent.agentId} className="flex gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+                        <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-xs font-semibold text-slate-200">{agent.name}</p>
+                            <span className="text-[10px] uppercase text-emerald-300">{agent.status}</span>
+                          </div>
+                          <p className="mt-1 text-xs leading-5 text-slate-400">{agent.summary}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                ) : <p className="mt-3 text-xs text-slate-500">The specialist activity trail will appear after the next multi-agent review.</p>}
+              </article>
               {([
                 ["Executive summary", saved.review?.executiveSummary],
                 ["Scope review", saved.review?.scopeReview],
