@@ -13,14 +13,16 @@ type Engagement = {
 };
 
 type Workspace = { id: string; name: string; role: string };
+type NormalizedFinding = { id: string; engagement_id: string; title: string; description: string; severity: string; status: string; remediation: string; source_type: string };
 
 function textValue(value: unknown, fallback = "Not provided") {
   return typeof value === "string" && value.trim() ? value.trim() : fallback;
 }
 
-function makeReport(record: Engagement) {
+function makeReport(record: Engagement, normalizedFindings: NormalizedFinding[]) {
   const data = record.data || {};
-  const findings = Array.isArray(data.findings) ? data.findings : [];
+  const legacyFindings = Array.isArray(data.findings) ? data.findings : [];
+  const findings = [...legacyFindings, ...normalizedFindings.filter((finding) => finding.engagement_id === record.id)];
   const stages = Array.isArray(data.completedStages) ? data.completedStages : [];
   const findingsText = findings.length
     ? findings.map((entry, index) => {
@@ -85,6 +87,7 @@ export default function WorkspaceHistory({ mode }: { mode: "history" | "reports"
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceId, setWorkspaceId] = useState("");
   const [records, setRecords] = useState<Engagement[]>([]);
+  const [normalizedFindings, setNormalizedFindings] = useState<NormalizedFinding[]>([]);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All statuses");
   const [loading, setLoading] = useState(true);
@@ -138,13 +141,31 @@ export default function WorkspaceHistory({ mode }: { mode: "history" | "reports"
     return () => { cancelled = true; };
   }, [workspaceId]);
 
+  useEffect(() => {
+    if (!workspaceId) return;
+    let cancelled = false;
+    async function loadFindings() {
+      try {
+        const response = await fetch("/api/engagement-findings?workspaceId=" + encodeURIComponent(workspaceId), { cache: "no-store" });
+        const payload = await response.json() as { error?: string; findings?: NormalizedFinding[] };
+        if (!response.ok) throw new Error(payload.error || "Normalized findings could not be loaded.");
+        if (!cancelled) setNormalizedFindings(Array.isArray(payload.findings) ? payload.findings : []);
+      } catch {
+        if (!cancelled) setNormalizedFindings([]);
+      }
+    }
+    void loadFindings();
+    return () => { cancelled = true; };
+  }, [workspaceId]);
+
   const filtered = useMemo(() => records.filter((record) => {
     const searchable = `${record.name} ${record.status} ${textValue(record.data?.engagementType, "")}`.toLowerCase();
     return searchable.includes(query.toLowerCase()) && (status === "All statuses" || record.status === status);
   }), [records, query, status]);
 
   function downloadSarif(record: Engagement) {
-    const findings = Array.isArray(record.data?.findings) ? record.data.findings : [];
+    const legacyFindings = Array.isArray(record.data?.findings) ? record.data.findings : [];
+    const findings = [...legacyFindings, ...normalizedFindings.filter((finding) => finding.engagement_id === record.id)];
     const severityLevel = (severity: unknown) => {
       const value = typeof severity === "string" ? severity.toLowerCase() : "";
       if (value === "critical" || value === "high") return "error";
@@ -211,14 +232,14 @@ export default function WorkspaceHistory({ mode }: { mode: "history" | "reports"
     const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     })[character] || character);
-    const report = escapeHtml(makeReport(record));
+    const report = escapeHtml(makeReport(record, normalizedFindings));
     popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>PFORGE Report - ${escapeHtml(record.name)}</title><style>body{font:14px/1.65 system-ui,sans-serif;color:#111;margin:36px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}@media print{body{margin:18mm}}</style></head><body><pre>${report}</pre><script>window.addEventListener("load",()=>window.print())<\/script></body></html>`);
     popup.document.close();
     setNotice("Printable report opened. Use the browser print dialog to save it as PDF.");
   }
 
   function download(record: Engagement) {
-    const blob = new Blob([makeReport(record)], { type: "text/markdown;charset=utf-8" });
+    const blob = new Blob([makeReport(record, normalizedFindings)], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     const slug = record.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "assessment";
