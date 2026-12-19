@@ -104,7 +104,7 @@ export async function PATCH(request: NextRequest) {
       return fail("Only pending or disconnected states can be selected manually. Connected/error states require a trusted provider callback.", 409);
     }
     updates.connection_status = body.connectionStatus;
-    if (body.connectionStatus === "disconnected") updates.sync_enabled = false;
+    if (body.connectionStatus !== "connected") updates.sync_enabled = false;
   }
   if (body.syncEnabled !== undefined) {
     if (typeof body.syncEnabled !== "boolean") return fail("syncEnabled must be a boolean.", 400);
