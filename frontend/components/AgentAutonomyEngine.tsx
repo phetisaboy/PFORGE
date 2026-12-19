@@ -526,7 +526,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
                         </div>
                       </div>
                       <p className="mt-2 text-sm leading-6 text-slate-400">{task.description}</p>
-                      {task.humanReviewRequired && <p className="mt-2 text-xs text-amber-300/80">{task.status === "awaiting_approval" ? "Submitted for human approval. It is not complete until explicitly approved." : task.status === "completed" ? "Human approval recorded in this workspace." : "Human review and approval are required before this task can be completed."}</p>}
+                      {task.humanReviewRequired && <p className="mt-2 text-xs text-amber-300/80">{task.status === "awaiting_approval" ? "Marked as awaiting human review in this browser." : task.status === "completed" ? "Marked complete in this browser after human review." : "Human review is required before marking this task complete."}</p>}
                       {canRun && <div className="mt-3 flex flex-wrap gap-2">
                         {task.status === "completed" ? (
                           <button
@@ -554,7 +554,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
                                 onClick={() => updateTask(task.id, "awaiting_approval")}
                                 className="rounded-lg border border-amber-300/20 px-3 py-1.5 text-xs text-amber-200 hover:bg-amber-300/10"
                               >
-                                Submit for approval
+                                Mark awaiting review
                               </button>
                             )}
 
@@ -564,7 +564,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
                                 onClick={() => updateTask(task.id, "completed")}
                                 className="rounded-lg border border-emerald-300/20 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-300/10"
                               >
-                                Approve &amp; complete
+                                Mark reviewed &amp; complete
                               </button>
                             )}
 
