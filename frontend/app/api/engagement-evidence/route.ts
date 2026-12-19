@@ -215,6 +215,23 @@ export async function DELETE(request: NextRequest) {
   if (!isUuid(id) || !isUuid(workspaceId)) return fail("Valid evidence id and workspaceId values are required.", 400);
 
   const supabase = await createClient();
+  const existing = await supabase
+    .from("engagement_evidence")
+    .select("id, storage_path")
+    .eq("id", id)
+    .eq("workspace_id", workspaceId)
+    .maybeSingle();
+
+  if (existing.error) return fail("The evidence record could not be loaded.", existing.error.code === "42501" ? 403 : 500);
+  if (!existing.data) return fail("Evidence not found or not accessible. Workspace admins may delete evidence.", 404);
+
+  if (existing.data.storage_path) {
+    const removal = await supabase.storage
+      .from("pforge-engagement-evidence")
+      .remove([existing.data.storage_path]);
+    if (removal.error) return fail("The private evidence file could not be removed; the metadata record was retained.", 500);
+  }
+
   const { data, error } = await supabase
     .from("engagement_evidence")
     .delete()
@@ -223,8 +240,8 @@ export async function DELETE(request: NextRequest) {
     .select("id")
     .maybeSingle();
 
-  if (error) return fail("The evidence record could not be deleted.", error.code === "42501" ? 403 : 500);
-  if (!data) return fail("Evidence not found or not accessible. Workspace admins may delete evidence.", 404);
+  if (error) return fail("The evidence metadata could not be deleted.", error.code === "42501" ? 403 : 500);
+  if (!data) return fail("Evidence metadata not found or not accessible.", 404);
 
   return NextResponse.json({ deleted: true, id: data.id }, { headers: PRIVATE_HEADERS });
 }
