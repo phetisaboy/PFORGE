@@ -38,6 +38,7 @@ type RunHistoryItem = {
   createdAt: string;
   agentsCompleted: number;
   summary: string;
+  review: AgentReview;
 };
 
 type SavedState = {
@@ -204,15 +205,36 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
 
         const history: RunHistoryItem[] = payload.runs.slice(0, 30).map((entry) => {
           const result = asRecord(entry.result);
-          const review = asRecord(result.review);
-          const trace = Array.isArray(result.agentTrace)
-            ? result.agentTrace
-            : Array.isArray(review.agentTrace) ? review.agentTrace : [];
+          const reviewData = asRecord(result.review);
+          const traceSource = Array.isArray(reviewData.agentTrace)
+            ? reviewData.agentTrace
+            : Array.isArray(result.agentTrace) ? result.agentTrace : [];
+          const agentTrace = traceSource.slice(0, 8).map((value) => {
+            const agent = asRecord(value);
+            return {
+              agentId: asText(agent.agentId, "specialist"),
+              name: asText(agent.name, "Specialist agent"),
+              status: asText(agent.status, "completed"),
+              summary: asText(agent.summary, "Review completed."),
+            };
+          });
+          const review: AgentReview = {
+            executiveSummary: asText(reviewData.executiveSummary),
+            scopeReview: reviewData.scopeReview ?? "",
+            evidenceReview: reviewData.evidenceReview ?? "",
+            findingReviews: reviewData.findingReviews ?? [],
+            reportDraft: asText(reviewData.reportDraft),
+            agentTrace,
+            nextActions: Array.isArray(reviewData.nextActions)
+              ? reviewData.nextActions as AgentReview["nextActions"]
+              : [],
+          };
           return {
             id: asText(entry.id, makeId()),
             createdAt: asText(entry.created_at, asText(result.completedAt, "")),
-            agentsCompleted: trace.length,
+            agentsCompleted: agentTrace.length,
             summary: asText(review.executiveSummary, "Multi-agent record review"),
+            review,
           };
         });
 
@@ -794,12 +816,27 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
           <div className="rounded-2xl border border-white/[0.08] bg-[#0b1222] p-4">
             <h3 className="text-sm font-semibold text-white">Recent run history</h3>
             <div className="mt-3 space-y-2">
-              {saved.history.length ? saved.history.slice(0, 5).map((item) => (
-                <div key={item.id} className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-2.5">
+              {saved.history.length ? saved.history.slice(0, 10).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setSaved((previous) => ({
+                      ...previous,
+                      review: item.review,
+                      lastRun: item.createdAt || previous.lastRun,
+                    }));
+                    setActiveView("review");
+                    setNotice("Viewing a saved historical review. The original run has not been changed.");
+                    setError("");
+                  }}
+                  className="block w-full rounded-lg border border-white/[0.06] bg-white/[0.02] p-2.5 text-left transition hover:border-neutral-300/30 hover:bg-white/[0.04]"
+                >
                   <p className="text-[11px] font-medium text-slate-200">{item.agentsCompleted} specialist agents completed</p>
                   <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-slate-400">{item.summary}</p>
                   <p className="mt-1 text-[10px] text-slate-500">{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Date unavailable"}</p>
-                </div>
+                  <span className="mt-2 inline-block text-[10px] text-neutral-300">Open saved review →</span>
+                </button>
               )) : <p className="text-xs text-slate-500">No saved review runs yet.</p>}
             </div>
           </div>
