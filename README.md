@@ -17,7 +17,7 @@ The active application is a Next.js App Router application using TypeScript, Rea
 | Workspaces | Personal workspace provisioning, workspace creation and switching |
 | Permissions | Workspace membership, owner/admin/member/viewer roles, server-checked role changes and role-change audit history |
 | Engagements | Workspace-scoped engagement records with CRUD APIs and RLS |
-| AI planning | DeepSeek-backed planning-only assistant with Quick, Standard and Deep planning depth |
+| AI review | DeepSeek-backed scope, evidence, finding-documentation and report specialist stages with activity trace and workspace-scoped run history; Quick, Standard and Deep planning depth |
 | Evidence and findings | Workspace-scoped finding/evidence records, private evidence file storage, SHA-256 digests and explicit unverified provenance |
 | History | Workspace-scoped Past Runs view |
 | Reporting | Markdown export, printable browser-to-PDF output and SARIF 2.1.0 export |
@@ -27,7 +27,7 @@ The active application is a Next.js App Router application using TypeScript, Rea
 
 ## Responsible-use boundary
 
-The current AI planning endpoints are available only to authenticated workspace editors and are advisory and documentation-only. They do not scan, probe, exploit, or otherwise interact with submitted targets. A user's authorization confirmation is an attestation; PFORGE does not independently verify legal authority. Plans, reports and findings must not be represented as proof that a live assessment was performed.
+The AI planning and specialist review endpoints are available only to authenticated workspace editors. Specialist stages analyze saved engagement records and supplied documentation; they do not scan, probe, exploit, or otherwise interact with submitted targets. A completed review is not a completed penetration test. A user's authorization confirmation is an attestation; PFORGE does not independently verify legal authority. Plans, reports and findings must not be represented as proof that a live assessment was performed.
 
 The product must not be used against systems without explicit authorization. Any future live assessment engine requires a separate, isolated execution architecture, strong scope enforcement, approval gates, auditability and security review before it is enabled.
 
@@ -37,7 +37,7 @@ The product must not be used against systems without explicit authorization. Any
 - React 19
 - Tailwind CSS
 - Supabase Auth, Postgres, Row Level Security and SSR client
-- DeepSeek API for planning-only AI assistance
+- DeepSeek API for planning and specialist record-review stages
 - GitHub Actions, ESLint, production build and CodeQL
 
 ## Local development
