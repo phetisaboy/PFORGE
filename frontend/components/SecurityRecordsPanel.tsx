@@ -191,7 +191,7 @@ export default function SecurityRecordsPanel({ workspaceId, engagementId, mode }
             {item.source_url && <a className="mt-2 block break-all text-xs text-sky-300 underline" href={item.source_url} target="_blank" rel="noreferrer">{item.source_url}</a>}
             {item.sha256 && <p className="mt-2 break-all font-mono text-[10px] text-slate-500">SHA-256: {item.sha256}</p>}
             {item.storage_path && <button type="button" onClick={() => void openEvidenceFile(item)} className="mt-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-sky-300 hover:bg-white/5">Open private evidence file</button>}
-            <p className="mt-2 text-[10px] text-slate-600">Added {new Date(item.created_at).toLocaleString()} · Metadata only</p>
+            <p className="mt-2 text-[10px] text-slate-600">Added {new Date(item.created_at).toLocaleString()} · {item.storage_path ? "Private file + metadata" : "Metadata only"}</p>
           </article>
         ))}</div>
       )}
