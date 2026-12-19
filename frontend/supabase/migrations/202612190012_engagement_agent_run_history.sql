@@ -9,7 +9,7 @@ create table if not exists public.engagement_agent_runs (
   run_type text not null default 'multi_agent_record_review'
     check (run_type = 'multi_agent_record_review'),
   status text not null default 'completed'
-    check (status in ('completed', 'failed')),
+    check (status in ('completed', 'partial', 'failed')),
   result jsonb not null
     check (jsonb_typeof(result) = 'object' and pg_column_size(result) <= 131072),
   created_at timestamptz not null default now()
@@ -45,5 +45,5 @@ with check (
 -- Run history is append-only. No client update or delete permissions are granted.
 revoke all privileges on table public.engagement_agent_runs from public, anon, authenticated;
 grant select on table public.engagement_agent_runs to authenticated;
-grant insert (workspace_id, engagement_id, created_by, run_type, status, result)
+grant insert (id, workspace_id, engagement_id, created_by, run_type, status, result)
   on public.engagement_agent_runs to authenticated;
