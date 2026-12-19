@@ -131,6 +131,14 @@ try {
   );
 
   await check(
+    "Agent run history API rejects unauthenticated requests",
+    fetch(`${origin}/api/pentest-agent/orchestrate?workspaceId=00000000-0000-4000-8000-000000000000&engagementId=00000000-0000-4000-8000-000000000000`, {
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
     "Workspace API rejects unauthenticated requests",
     fetch(`${origin}/api/workspaces`, { redirect: "manual" }),
     401,
