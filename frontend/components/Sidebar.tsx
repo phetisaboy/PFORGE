@@ -44,9 +44,7 @@ const groups = [
     label: "Workspace",
     items: [
       { name: "Past Runs", href: "/workspace/history", icon: "history", shortcut: "" },
-      { name: "Reports", href: "/reports", icon: "file-text", shortcut: "" },
-      { name: "Members", href: "/workspace/members", icon: "users", shortcut: "" },
-      { name: "Audit Logs", href: "/workspace/audit", icon: "history", shortcut: "" }
+      { name: "Reports", href: "/reports", icon: "file-text", shortcut: "" }
     ]
   },
   {
@@ -223,38 +221,6 @@ export default function Sidebar({
       </nav>
 
       <footer className="mt-2 shrink-0 border-t border-white/[0.08] pt-2">
-        <Link
-          href="/modules?view=billing"
-          onClick={onClose}
-          aria-current={isActive(pathname, search, "/modules?view=billing") ? "page" : undefined}
-          className={`mb-px flex h-9 items-center rounded-md transition-colors ${
-            isActive(pathname, search, "/modules?view=billing")
-              ? "bg-white/[0.12] text-white"
-              : "text-[#888] hover:bg-white/[0.06] hover:text-[#ededed]"
-          }`}
-        >
-          <span className="grid h-9 w-9 shrink-0 place-items-center">
-            <SidebarIcon name="credit-card" />
-          </span>
-          <span className="text-[13px] font-medium">Billing & Usage</span>
-        </Link>
-
-        <Link
-          href="/modules?view=support"
-          onClick={onClose}
-          aria-current={isActive(pathname, search, "/modules?view=support") ? "page" : undefined}
-          className={`mb-px flex h-9 items-center rounded-md transition-colors ${
-            isActive(pathname, search, "/modules?view=support")
-              ? "bg-white/[0.12] text-white"
-              : "text-[#888] hover:bg-white/[0.06] hover:text-[#ededed]"
-          }`}
-        >
-          <span className="grid h-9 w-9 shrink-0 place-items-center">
-            <SidebarIcon name="life-buoy" />
-          </span>
-          <span className="text-[13px] font-medium">Support</span>
-        </Link>
-
         <Link
           href="/settings"
           onClick={onClose}
