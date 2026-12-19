@@ -106,7 +106,6 @@ export async function POST(request: NextRequest) {
       approval_status: approvalRequired ? "pending" : "not_required",
       assigned_agent: assignedAgent,
       metadata,
-      execution_mode: "planning_only",
     })
     .select("*")
     .single();
