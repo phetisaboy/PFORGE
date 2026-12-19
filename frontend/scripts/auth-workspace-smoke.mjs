@@ -238,6 +238,45 @@ try {
   );
 
   await check(
+    "Planning task API rejects unauthenticated reads",
+    fetch(`${origin}/api/engagement-tasks?workspaceId=00000000-0000-4000-8000-000000000000`, {
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Planning task API rejects unauthenticated writes",
+    fetch(`${origin}/api/engagement-tasks`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Planning task API rejects unauthenticated updates",
+    fetch(`${origin}/api/engagement-tasks`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Planning task API rejects unauthenticated deletes",
+    fetch(`${origin}/api/engagement-tasks?id=00000000-0000-4000-8000-000000000000&workspaceId=00000000-0000-4000-8000-000000000000`, {
+      method: "DELETE",
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
     "Workspace audit API rejects unauthenticated reads",
     fetch(`${origin}/api/audit-logs?workspaceId=00000000-0000-4000-8000-000000000000`, {
       redirect: "manual",
