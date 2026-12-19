@@ -44,6 +44,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pforge-codeql-sarif
-          path: results/javascript.sarif
+          path: ../results/javascript.sarif
           if-no-files-found: error
           retention-days: 14
