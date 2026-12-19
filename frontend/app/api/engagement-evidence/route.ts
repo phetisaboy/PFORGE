@@ -223,7 +223,7 @@ export async function DELETE(request: NextRequest) {
     .maybeSingle();
 
   if (existing.error) return fail("The evidence record could not be loaded.", existing.error.code === "42501" ? 403 : 500);
-  if (!existing.data) return fail("Evidence not found or not accessible. Workspace admins may delete evidence.", 404);
+  if (!existing.data) return fail("Evidence not found or not accessible. Only its creator or a workspace owner/admin may delete it.", 404);
 
   if (existing.data.storage_path) {
     const removal = await supabase.storage
