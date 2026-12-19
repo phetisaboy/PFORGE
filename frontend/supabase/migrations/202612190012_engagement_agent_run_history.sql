@@ -43,7 +43,7 @@ with check (
 );
 
 -- Run history is append-only. No client update or delete permissions are granted.
-revoke all privileges on table public.engagement_agent_runs from anon, authenticated;
+revoke all privileges on table public.engagement_agent_runs from public, anon, authenticated;
 grant select on table public.engagement_agent_runs to authenticated;
 grant insert (workspace_id, engagement_id, created_by, run_type, status, result)
   on public.engagement_agent_runs to authenticated;
