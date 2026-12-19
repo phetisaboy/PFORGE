@@ -234,12 +234,12 @@ function IssuesWorkspace() {
           engagementName: record.name || "Unnamed engagement",
         }));
     });
-    const normalized = normalizedFindings.map((finding) => ({
+    const normalized = mode === "cloud" ? normalizedFindings.map((finding) => ({
       ...finding,
       engagementName: engagements.find((record) => record.id === finding.engagement_id)?.name || "Workspace engagement",
-    }));
+    })) : [];
     return [...normalized, ...legacy];
-  }, [engagements, normalizedFindings]);
+  }, [engagements, normalizedFindings, mode]);
 
   const filtered = useMemo(() => findings.filter((item) => {
     const searchable =
