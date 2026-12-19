@@ -317,7 +317,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
     : 0;
 
   const assessmentState = saved.paused
-    ? "Workspace paused"
+    ? "New reviews paused"
     : running
       ? "Agent reviewing records"
       : !saved.review
@@ -799,7 +799,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
               {running
                 ? "Reviewing the engagement information and preparing structured recommendations."
                 : saved.paused
-                  ? "The workspace is paused. Resume it when you are ready to review the saved records."
+                  ? "New AI reviews are paused. Existing saved reviews and action records remain available."
                   : !saved.review
                     ? "The agent is ready to review the engagement context and prepare an action queue."
                     : blockedTasks
@@ -813,7 +813,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
                 {running ? "Reviewing records..." : saved.review ? "Run review again" : "Start AI review"}
               </button>
               <button type="button" onClick={togglePause} disabled={!canRun || running} className="w-full rounded-xl border border-white/10 px-4 py-2.5 text-xs text-slate-300 hover:border-neutral-300/30 hover:text-white disabled:opacity-40">
-                {saved.paused ? "Resume workspace" : "Pause workspace"}
+                {saved.paused ? "Resume new reviews" : "Pause new reviews"}
               </button>
             </div>
 
