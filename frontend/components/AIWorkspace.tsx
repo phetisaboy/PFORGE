@@ -81,6 +81,8 @@ export default function AIWorkspace() {
     return docs;
   }), [engagements]);
   const currentTitle = activeChat?.title || "New conversation";
+  const activeWorkspace = workspaces.find((workspace) => workspace.id === workspaceId);
+  const canUseAI = mode === "cloud" && ["owner", "admin", "member"].includes(activeWorkspace?.role || "");
 
   const newChat = useCallback(() => {
     const chat: Chat = { id: makeId(), title: "New conversation", messages: [], updatedAt: new Date().toISOString() };
@@ -99,6 +101,7 @@ export default function AIWorkspace() {
     event.preventDefault();
     const content = draft.trim();
     if (!content || loading || !activeChat) return;
+    if (!canUseAI) { setError("AI assistance requires workspace editor access and a connected cloud workspace."); return; }
     const userMessage: Message = { id: makeId(), role: "user", content, createdAt: new Date().toISOString() };
     const previous = activeChat.messages;
     const nextMessages = [...previous, userMessage];
@@ -117,6 +120,7 @@ export default function AIWorkspace() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: "workspace-chat",
+          workspaceId,
           messages: nextMessages.slice(-16).map(({ role, content: text }) => ({ role, content: text }))
         })
       });
@@ -207,10 +211,11 @@ export default function AIWorkspace() {
             </div>
             <form onSubmit={sendMessage} className="shrink-0 border-t border-white/10 bg-[#101010] p-3 sm:p-4">
               <div className="mx-auto flex max-w-4xl items-end gap-2 rounded-xl border border-white/10 bg-[#080808] p-2 focus-within:border-white/25">
-                <textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} maxLength={4000} placeholder="Message PFORGE AI…" aria-label="Message PFORGE AI" className="max-h-36 min-h-[48px] min-w-0 flex-1 resize-y bg-transparent px-2 py-2 text-sm text-white outline-none placeholder:text-neutral-600" />
-                <button disabled={!draft.trim() || loading} className="rounded-lg bg-white px-4 py-2.5 text-xs font-semibold text-black disabled:cursor-not-allowed disabled:opacity-40">{loading ? "…" : "Send ↗"}</button>
+                <textarea value={draft} disabled={!canUseAI || loading} onChange={(event) => setDraft(event.target.value)} rows={2} maxLength={4000} placeholder="Message PFORGE AI…" aria-label="Message PFORGE AI" className="max-h-36 min-h-[48px] min-w-0 flex-1 resize-y bg-transparent px-2 py-2 text-sm text-white outline-none placeholder:text-neutral-600" />
+                <button disabled={!canUseAI || !draft.trim() || loading} className="rounded-lg bg-white px-4 py-2.5 text-xs font-semibold text-black disabled:cursor-not-allowed disabled:opacity-40">{loading ? "…" : "Send ↗"}</button>
               </div>
               <p className="mt-2 text-center text-[10px] text-neutral-600">Planning and educational guidance only · No live target interaction or command execution</p>
+              {!canUseAI && <p className="mt-2 text-center text-[10px] text-amber-200/70">AI chat is available to workspace editors in a connected cloud workspace.</p>}
             </form>
           </div>}
 
