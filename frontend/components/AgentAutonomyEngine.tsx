@@ -499,38 +499,45 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
       }).filter((task) => task.title.trim().length > 0);
 
       const persistedTasks: Task[] = [];
+      let taskPersistenceWarning = "";
       const existingResponse = await fetch(`/api/engagement-tasks?workspaceId=${encodeURIComponent(workspaceId)}&engagementId=${encodeURIComponent(engagementId)}`, { cache: "no-store" });
       const existingPayload = existingResponse.ok
         ? await existingResponse.json() as { tasks?: Array<Record<string, unknown>> }
         : null;
-      if (!existingResponse.ok || !existingPayload) throw new Error("The workspace task queue could not be checked before saving recommendations.");
-      const existingTasks = Array.isArray(existingPayload.tasks) ? existingPayload.tasks : [];
-      for (const task of generatedTasks) {
-        const existing = existingTasks.find((item) => asText(item.title).trim().toLowerCase() === task.title.trim().toLowerCase());
-        if (existing) {
-          persistedTasks.push(mapCloudTask(existing));
-          continue;
+      if (!existingResponse.ok || !existingPayload) {
+        taskPersistenceWarning = "Workspace task storage is unavailable. Recommendations are kept in this browser until the task migrations and API are ready.";
+        persistedTasks.push(...generatedTasks);
+      } else {
+        const existingTasks = Array.isArray(existingPayload.tasks) ? existingPayload.tasks : [];
+        for (const task of generatedTasks) {
+          const existing = existingTasks.find((item) => asText(item.title).trim().toLowerCase() === task.title.trim().toLowerCase());
+          if (existing) {
+            persistedTasks.push(mapCloudTask(existing));
+            continue;
+          }
+          const createResponse = await fetch("/api/engagement-tasks", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              workspaceId,
+              engagementId,
+              title: task.title,
+              description: task.description,
+              taskType: "planning",
+              assignedAgent: "coordinator",
+              approvalRequired: false,
+              metadata: { priority: task.priority, source: "ai_review_recommendation", humanReviewRequired: true },
+            }),
+          });
+          if (!createResponse.ok) {
+            taskPersistenceWarning = "Some recommendations could not be saved to the workspace. The remaining queue is available in this browser.";
+            persistedTasks.push(task);
+            continue;
+          }
+          const created = await createResponse.json() as { task?: Record<string, unknown> };
+          if (created.task) persistedTasks.push(mapCloudTask(created.task));
+          else persistedTasks.push(task);
         }
-        const createResponse = await fetch("/api/engagement-tasks", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            workspaceId,
-            engagementId,
-            title: task.title,
-            description: task.description,
-            taskType: "planning",
-            assignedAgent: "coordinator",
-            approvalRequired: false,
-            metadata: { priority: task.priority, source: "ai_review_recommendation", humanReviewRequired: true },
-          }),
-        });
-        if (!createResponse.ok) {
-          const createError = await createResponse.json().catch(() => ({}));
-          throw new Error(asText(createError.error, "The review completed, but its action queue could not be saved to the workspace."));
-        }
-        const created = await createResponse.json() as { task?: Record<string, unknown> };
-        if (created.task) persistedTasks.push(mapCloudTask(created.task));
       }
 
       setSaved((previous) => {
@@ -569,7 +576,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
         };
       });
 
-      setNotice("Multi-agent review completed. Specialist recommendations remain subject to human review.");
+      setNotice(taskPersistenceWarning || "Multi-agent review completed. Recommendations are stored in the workspace and remain subject to human review.");
       setActiveView("overview");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unexpected orchestration error.");
@@ -582,6 +589,15 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
     if (!canRun) return;
     const current = saved.tasks.find((task) => task.id === id);
     if (!current) return;
+    const isCloudTask = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+    if (!isCloudTask) {
+      setSaved((previous) => ({
+        ...previous,
+        tasks: previous.tasks.map((task) => task.id === id ? { ...task, status } : task),
+      }));
+      setNotice("This task is currently browser-local; apply the workspace task migrations to enable cross-device persistence.");
+      return;
+    }
     const patchTask = async (change: Record<string, unknown>) => {
       const result = await fetch("/api/engagement-tasks", {
         method: "PATCH",
