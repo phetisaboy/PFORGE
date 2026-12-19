@@ -9,7 +9,7 @@ type Evidence = { id: string; title: string; description: string; evidence_type:
 const inputClass = "w-full rounded-xl border border-white/10 bg-[#080f20] px-3 py-3 text-sm text-slate-100 outline-none focus:border-neutral-400/60";
 const labelClass = "block space-y-2 text-xs text-slate-400";
 
-export default function SecurityRecordsPanel({ workspaceId, engagementId, mode }: { workspaceId: string; engagementId: string; mode: "findings" | "evidence" }) {
+export default function SecurityRecordsPanel({ workspaceId, engagementId, mode, canEdit = true }: { workspaceId: string; engagementId: string; mode: "findings" | "evidence"; canEdit?: boolean }) {
   const [findings, setFindings] = useState<Finding[]>([]);
   const [evidence, setEvidence] = useState<Evidence[]>([]);
   const [title, setTitle] = useState("");
@@ -135,6 +135,7 @@ export default function SecurityRecordsPanel({ workspaceId, engagementId, mode }
         <h3 className="font-semibold text-white">{mode === "findings" ? "Normalized findings register" : "Evidence register"}</h3>
         <p className="mt-1 text-xs leading-5 text-slate-400">{mode === "findings" ? "Workspace-scoped findings with provenance, status, severity and remediation. Records are not automatically validated." : "Workspace-scoped evidence metadata and references. Private evidence metadata and file uploads are workspace-scoped; uploaded files are stored in the private evidence bucket."}</p>
       </div>
+      {canEdit ? (
       <form onSubmit={submit} className="grid gap-3 rounded-xl border border-white/10 bg-slate-900/50 p-4 md:grid-cols-2">
         <label className={labelClass}>{mode === "findings" ? "Finding title" : "Evidence title"}
           <input className={inputClass} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={180} />
@@ -166,6 +167,8 @@ export default function SecurityRecordsPanel({ workspaceId, engagementId, mode }
         </label>
         <div className="md:col-span-2"><button disabled={saving} className="rounded-xl bg-neutral-300 px-4 py-2.5 text-sm font-semibold text-slate-950 disabled:opacity-50">{saving ? "Saving..." : mode === "findings" ? "Save finding" : "Save evidence metadata"}</button></div>
       </form>
+      ) : <p className="rounded-xl border border-white/10 bg-slate-900/40 p-4 text-xs text-slate-400">View-only access: you can review these records but cannot add or change them.</p>}
+
       {error && <p role="alert" className="rounded-lg border border-rose-400/20 bg-rose-400/5 p-3 text-xs text-rose-200">{error}</p>}
       {notice && <p role="status" className="rounded-lg border border-emerald-400/20 bg-emerald-400/5 p-3 text-xs text-emerald-200">{notice}</p>}
       {loading ? <p className="text-sm text-slate-500">Loading records...</p> : mode === "findings" ? (
@@ -176,7 +179,7 @@ export default function SecurityRecordsPanel({ workspaceId, engagementId, mode }
             <p className="mt-2 text-[11px] text-slate-500">Status: {item.status.replaceAll("_", " ")} · Source: {item.source_type.replaceAll("_", " ")} · Asset: {item.affected_asset || "Not specified"}</p>
             {item.remediation && <p className="mt-2 text-xs text-slate-400">Remediation: {item.remediation}</p>}
             <label className="mt-3 block text-xs text-slate-500">Review status
-              <select disabled={saving} className={inputClass + " mt-1"} value={item.status} onChange={(event) => void updateStatus(item, event.target.value)}>{["draft", "needs_review", "confirmed", "accepted_risk", "false_positive", "resolved", "reopened"].map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select>
+              <select disabled={!canEdit || saving} className={inputClass + " mt-1"} value={item.status} onChange={(event) => void updateStatus(item, event.target.value)}>{["draft", "needs_review", "confirmed", "accepted_risk", "false_positive", "resolved", "reopened"].map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select>
             </label>
             <p className="mt-2 text-[10px] text-slate-600">Created {new Date(item.created_at).toLocaleString()} · Not independently validated</p>
           </article>
