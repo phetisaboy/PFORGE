@@ -12,6 +12,7 @@ type Task = {
 };
 
 type AgentReview = {
+  reviewStatus?: "completed" | "partial";
   executiveSummary?: string;
   scopeReview?: unknown;
   evidenceReview?: unknown;
@@ -219,6 +220,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
             };
           });
           const review: AgentReview = {
+            reviewStatus: reviewData.reviewStatus === "partial" ? "partial" : "completed",
             executiveSummary: asText(reviewData.executiveSummary),
             scopeReview: reviewData.scopeReview ?? "",
             evidenceReview: reviewData.evidenceReview ?? "",
@@ -232,7 +234,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
           return {
             id: asText(entry.id, makeId()),
             createdAt: asText(entry.created_at, asText(result.completedAt, "")),
-            agentsCompleted: agentTrace.length,
+            agentsCompleted: agentTrace.filter((agent) => agent.status === "completed").length,
             summary: asText(review.executiveSummary, "Multi-agent record review"),
             review,
           };
@@ -257,6 +259,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
           };
         });
         const restoredReview: AgentReview = {
+          reviewStatus: latestReview.reviewStatus === "partial" ? "partial" : "completed",
           executiveSummary: asText(latestReview.executiveSummary),
           scopeReview: latestReview.scopeReview ?? "",
           evidenceReview: latestReview.evidenceReview ?? "",
@@ -367,6 +370,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
       const reviewRoot = asRecord(resultRoot.review ?? resultRoot);
 
       const review: AgentReview = {
+        reviewStatus: reviewRoot.reviewStatus === "partial" ? "partial" : "completed",
         executiveSummary: asText(reviewRoot.executiveSummary ?? reviewRoot.executive_summary),
         scopeReview: reviewRoot.scopeReview ?? reviewRoot.scope_review ?? "",
         evidenceReview: reviewRoot.evidenceReview ?? reviewRoot.evidence_review ?? "",
@@ -449,7 +453,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
         const historyItem: RunHistoryItem = {
           id: runId,
           createdAt: completedAt,
-          agentsCompleted: trace.length,
+          agentsCompleted: trace.filter((agent) => agent.status === "completed").length,
           summary: asText(review.executiveSummary, "Multi-agent record review"),
           review,
         };
@@ -739,7 +743,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
               <article className="rounded-2xl border border-white/[0.08] bg-[#0b1222] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-white">Specialist agent activity</h3>
-                  <span className="text-[10px] uppercase tracking-wider text-neutral-300">Multi-agent review</span>
+                  <span className={`text-[10px] uppercase tracking-wider ${saved.review?.reviewStatus === "partial" ? "text-amber-300" : "text-neutral-300"}`}>{saved.review?.reviewStatus === "partial" ? "Partial review" : "Multi-agent review"}</span>
                 </div>
                 {saved.review?.agentTrace?.length ? (
                   <ol className="mt-4 space-y-3">
@@ -749,7 +753,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="text-xs font-semibold text-slate-200">{agent.name}</p>
-                            <span className="text-[10px] uppercase text-emerald-300">{agent.status}</span>
+                            <span className={`text-[10px] uppercase ${agent.status === "failed" ? "text-amber-300" : "text-emerald-300"}`}>{agent.status}</span>
                           </div>
                           <p className="mt-1 text-xs leading-5 text-slate-400">{agent.summary}</p>
                         </div>
@@ -844,7 +848,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
                   }}
                   className="block w-full rounded-lg border border-white/[0.06] bg-white/[0.02] p-2.5 text-left transition hover:border-neutral-300/30 hover:bg-white/[0.04]"
                 >
-                  <p className="text-[11px] font-medium text-slate-200">{item.agentsCompleted} specialist agents completed</p>
+                  <p className="text-[11px] font-medium text-slate-200">{item.agentsCompleted}/4 specialist agents completed</p>
                   <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-slate-400">{item.summary}</p>
                   <p className="mt-1 text-[10px] text-slate-500">{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Date unavailable"}</p>
                   <span className="mt-2 inline-block text-[10px] text-neutral-300">Open saved review →</span>
