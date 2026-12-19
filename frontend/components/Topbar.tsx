@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { signOut } from "@/app/auth/actions";
 
@@ -42,6 +42,7 @@ export default function Topbar({
   const searchParams = useSearchParams();
   const [searchOpen, setSearchOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
 
   const title = useMemo(() => {
@@ -56,7 +57,10 @@ export default function Topbar({
         event.preventDefault();
         setSearchOpen(true);
       }
-      if (event.key === "Escape") setSearchOpen(false);
+      if (event.key === "Escape") {
+        setSearchOpen(false);
+        setAccountOpen(false);
+      }
     };
     window.addEventListener("pforge:open-search", open);
     window.addEventListener("keydown", keydown);
@@ -65,6 +69,19 @@ export default function Topbar({
       window.removeEventListener("keydown", keydown);
     };
   }, []);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !accountMenuRef.current?.contains(event.target)) {
+        setAccountOpen(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [accountOpen]);
 
   const destinations = [
     { label: "Home", href: "/" },
@@ -112,12 +129,13 @@ export default function Topbar({
           <span className="hidden items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/5 px-3 py-1.5 text-[10px] text-emerald-400 md:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Local workspace
           </span>
-          <div className="relative">
+          <div className="relative" ref={accountMenuRef}>
             <button
               type="button"
               aria-label="Workspace account menu"
               aria-haspopup="menu"
               aria-expanded={accountOpen}
+              aria-controls="pforge-account-menu"
               onClick={() => setAccountOpen((open) => !open)}
               className="grid h-9 w-9 place-items-center rounded-full border border-neutral-500/30 bg-neutral-500/10 text-xs font-bold text-neutral-300 hover:border-neutral-400/60 hover:text-white"
             >
@@ -125,9 +143,10 @@ export default function Topbar({
             </button>
             {accountOpen && (
               <div
+                id="pforge-account-menu"
                 role="menu"
                 aria-label="Account actions"
-                className="absolute right-0 top-12 z-[90] w-52 rounded-xl border border-white/10 bg-[#0D1424] p-2 shadow-2xl"
+                className="absolute right-0 top-12 z-[90] w-[min(18rem,calc(100vw-1.5rem))] rounded-xl border border-white/10 bg-[#0D1424] p-2 shadow-2xl"
               >
                 <div className="border-b border-white/10 px-3 py-2">
                   <p className="text-xs font-semibold text-white">PROBEFORGE account</p>
