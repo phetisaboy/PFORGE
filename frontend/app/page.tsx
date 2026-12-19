@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 
 const steps = [
   { id: "settings", title: "Review workspace settings", detail: "Configure your workspace preferences.", href: "/settings", action: "Review", icon: "⚙" },
@@ -12,9 +13,11 @@ const steps = [
 ];
 
 export default function Home() {
+  const router = useRouter();
   const [done, setDone] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [prompt, setPrompt] = useState("");
+  /* eslint-disable react-hooks/set-state-in-effect -- Restore browser-only onboarding progress after hydration. */
   useEffect(() => {
     try {
       const value = JSON.parse(localStorage.getItem("pforge-home-onboarding-v1") || "[]");
@@ -22,6 +25,7 @@ export default function Home() {
     } catch { setDone([]); }
     finally { setLoaded(true); }
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
   const completed = useMemo(() => steps.filter((step) => done.includes(step.id)).length, [done]);
   function toggle(id: string) {
     const next = done.includes(id) ? done.filter((item) => item !== id) : [...done, id];
@@ -31,7 +35,7 @@ export default function Home() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = prompt.trim();
-    if (value) window.location.href = `/workspace?prompt=${encodeURIComponent(value)}`;
+    if (value) router.push(`/workspace?prompt=${encodeURIComponent(value)}`);
   }
   return (
     <div className="pforge-home mx-auto w-full max-w-[1080px]">

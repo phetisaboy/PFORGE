@@ -70,6 +70,7 @@ export function WorkspacePreferencesProvider({
   const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Hydrate browser-specific preferences and cross-tab changes. */
   useEffect(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
@@ -99,6 +100,7 @@ export function WorkspacePreferencesProvider({
 
     return () => window.removeEventListener("storage", handleStorage);
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const update = (key: keyof Preferences, value: boolean) => {
     const next = { ...preferences, [key]: value };

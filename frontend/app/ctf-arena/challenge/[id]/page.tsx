@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { challenges } from "../../challenges";
@@ -40,11 +41,12 @@ function CtfChallengeContent() {
     lastRefreshAt: 0,
   });
 
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(0);
   const [revealedHints, setRevealedHints] = useState(0);
   const [flagInput, setFlagInput] = useState("");
   const [feedback, setFeedback] = useState("");
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Restore browser-only challenge state after hydration. */
   useEffect(() => {
     try {
       const progress = localStorage.getItem(PROGRESS_KEY);
@@ -70,8 +72,10 @@ function CtfChallengeContent() {
       setFeedback("Saved progress could not be loaded. Your challenge remains available.");
     }
 
+    setNow(Date.now());
     setHydrated(true);
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (!hydrated) return;
@@ -163,7 +167,7 @@ function CtfChallengeContent() {
       return;
     }
 
-    const completedAt = Date.now();
+    const completedAt = now;
 
     setSolved((current) =>
       current.includes(challenge!.id)
@@ -195,10 +199,13 @@ function CtfChallengeContent() {
 
         <header className="overflow-hidden rounded-2xl border border-white/10 bg-[#10182A]">
           <div className="relative h-52 bg-slate-900">
-            <img
+            <Image
               src={challenge!.image}
               alt=""
-              className="h-full w-full object-cover opacity-50"
+              fill
+              unoptimized
+              sizes="(max-width: 768px) 100vw, 1024px"
+              className="object-cover opacity-50"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#10182A] to-transparent" />
             <div className="absolute bottom-5 left-6 right-6">

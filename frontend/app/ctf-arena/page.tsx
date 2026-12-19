@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { challenges, type Challenge, type Difficulty, type MainTab, type ChallengeStatus } from "./challenges";
@@ -60,6 +61,7 @@ export default function CtfArenaPage() {
   const [statusTab, setStatusTab] = useState<ChallengeStatus>("Available");
   const [leaderboardPeriod, setLeaderboardPeriod] = useState("Yearly");
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Restore browser-only CTF progress after hydration. */
   useEffect(() => {
     try {
       const oldProgress = localStorage.getItem(PROGRESS_KEY);
@@ -88,6 +90,7 @@ export default function CtfArenaPage() {
     }));
     setHydrated(true);
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (!hydrated) return;
@@ -357,10 +360,13 @@ export default function CtfArenaPage() {
                         } bg-[#10182A]`}
                       >
                         <div className="relative h-40 overflow-hidden bg-slate-900">
-                          <img
+                          <Image
                             src={item.image}
                             alt=""
-                            className="h-full w-full object-cover opacity-65 transition duration-300 group-hover:scale-105 group-hover:opacity-85"
+                            fill
+                            unoptimized
+                            sizes="(max-width: 768px) 100vw, 33vw"
+                            className="object-cover opacity-65 transition duration-300 group-hover:scale-105 group-hover:opacity-85"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-[#10182A] via-[#10182A]/20 to-transparent" />
                           <span className="absolute left-4 top-4 rounded-lg border border-white/15 bg-black/40 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur">
@@ -413,7 +419,7 @@ export default function CtfArenaPage() {
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-300">Competition rankings</p>
             <h2 className="mt-2 text-2xl font-bold text-white">CTF Leaderboard</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-              Track challenge points across daily, weekly, monthly, yearly and all-time competitions. The yearly board represents the current calendar year's competition.
+              Track challenge points across daily, weekly, monthly, yearly and all-time competitions. The yearly board represents the current calendar year&apos;s competition.
             </p>
           </div>
 

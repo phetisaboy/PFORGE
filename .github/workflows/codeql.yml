@@ -1,0 +1,50 @@
+name: PFORGE CodeQL
+
+on:
+  push:
+    branches:
+      - main
+      - feature/**
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pforge-codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze JavaScript and TypeScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          build-mode: none
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:javascript-typescript"
+          upload: false
+          output: ${{ github.workspace }}/codeql-results
+
+      - name: Store CodeQL SARIF results
+        uses: actions/upload-artifact@v4
+        with:
+          name: pforge-codeql-sarif
+          path: codeql-results/javascript.sarif
+          if-no-files-found: error
+          retention-days: 14

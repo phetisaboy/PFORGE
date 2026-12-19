@@ -1,6 +1,7 @@
 "use client";
 
-import { useWorkspacePreferences, defaults, type Preferences } from "../../components/WorkspacePreferencesProvider";
+import { useWorkspacePreferences, type Preferences } from "../../components/WorkspacePreferencesProvider";
+import WorkspaceManager from "../../components/WorkspaceManager";
 
 function PreferenceRow({
   title,
@@ -92,15 +93,13 @@ export default function SettingsPage() {
   return (
     <main className="mx-auto max-w-5xl space-y-7">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-400">
-          Workspace configuration
-        </p>
-        <h1 className="mt-2 text-3xl font-bold text-white">Settings</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
-          Configure your PROBEFORGE workspace preferences, review application
-          configuration, and understand how your local settings are stored.
+        <h2 className="text-xl font-semibold text-white">General</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+          Configure workspace selection and interface preferences. Provider credentials remain in server-side environment configuration.
         </p>
       </header>
+
+      <WorkspaceManager />
 
       <section className="rounded-2xl border border-white/10 bg-[#10182A] p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
@@ -110,16 +109,16 @@ export default function SettingsPage() {
               Current application environment.
             </p>
           </div>
-          <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-            Local environment
+          <span className="rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-slate-400">
+            Workspace
           </span>
         </div>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <StatusCard
-            label="Application"
-            value="PROBEFORGE"
-            detail="AI Security Workstation"
+            label="Workspace access"
+            value="Authenticated"
+            detail="Managed through Supabase Auth and Row Level Security"
           />
           <StatusCard
             label="Preferences"
@@ -221,7 +220,7 @@ export default function SettingsPage() {
             are not an account-wide profile or cloud synchronization service.
           </p>
           <p>
-            Clearing this browser's site data may remove locally stored
+            Clearing this browser&apos;s site data may remove locally stored
             preferences.
           </p>
         </div>

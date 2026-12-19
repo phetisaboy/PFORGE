@@ -5,12 +5,52 @@ import {
   useEffect,
   useRef,
   useState,
+  type RefObject,
   type ReactNode
 } from "react";
 import { usePathname } from "next/navigation";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import { useWorkspacePreferences } from "./WorkspacePreferencesProvider";
+
+function WorkspaceFrameEffects({
+  isAuthPage,
+  mobileMenuOpen,
+  onCloseMobileMenu,
+  pathname,
+  workspaceRef,
+}: {
+  isAuthPage: boolean;
+  mobileMenuOpen: boolean;
+  onCloseMobileMenu: () => void;
+  pathname: string;
+  workspaceRef: RefObject<HTMLDivElement | null>;
+}) {
+  useEffect(() => {
+    if (isAuthPage || !mobileMenuOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onCloseMobileMenu();
+    };
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isAuthPage, mobileMenuOpen, onCloseMobileMenu]);
+
+  useEffect(() => {
+    if (isAuthPage) return;
+    if (workspaceRef.current) workspaceRef.current.scrollTop = 0;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [isAuthPage, pathname, workspaceRef]);
+
+  return null;
+}
 
 export default function WorkspaceFrame({
   children
@@ -24,33 +64,25 @@ export default function WorkspaceFrame({
   const pathname = usePathname();
 
   const compact = loaded && preferences.compactLayout;
+  const isAuthPage = pathname === "/login" || pathname === "/signup" || pathname === "/forgot-password";
+  const effects = (
+    <WorkspaceFrameEffects
+      isAuthPage={isAuthPage}
+      mobileMenuOpen={mobileMenuOpen}
+      onCloseMobileMenu={closeMobileMenu}
+      pathname={pathname}
+      workspaceRef={workspaceRef}
+    />
+  );
 
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMobileMenuOpen(false);
-      }
-    };
-
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [mobileMenuOpen]);
-
-  useEffect(() => {
-    if (workspaceRef.current) {
-      workspaceRef.current.scrollTop = 0;
-    }
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  }, [pathname]);
+  if (isAuthPage) {
+    return (
+      <div className="min-h-dvh w-full overflow-y-auto bg-[#080808]">
+        {effects}
+        {children}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -59,6 +91,7 @@ export default function WorkspaceFrame({
       data-copilot-enabled={preferences.copilotEnabled}
       data-notifications-enabled={preferences.notifications}
     >
+      {effects}
       {mobileMenuOpen && (
         <button
           type="button"
@@ -68,10 +101,7 @@ export default function WorkspaceFrame({
         />
       )}
 
-      <Sidebar
-        mobileOpen={mobileMenuOpen}
-        onClose={closeMobileMenu}
-      />
+      <Sidebar mobileOpen={mobileMenuOpen} onClose={closeMobileMenu} />
 
       <div
         ref={workspaceRef}
