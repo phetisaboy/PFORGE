@@ -6,7 +6,7 @@
 
 - Reference repository: `phetisaboy/strix`, branch `main`.
 - Product repository: `phetisaboy/probeforge`, branch `feature/supabase-foundation` at audit start.
-- Working branch: `feat/strix-parity-foundation`.
+- Working branch: `feature/strix-parity-foundation`.
 - Strix Cloud's authenticated interface is not represented by the public Strix source repository. UI controls, account settings, and cloud-only workflows must be verified from user-provided screenshots or an authenticated user session.
 - The public Strix repository and documentation are evidence for the open-source engine and documented product capabilities; they must not be treated as proof of every cloud-only control.
 
@@ -20,16 +20,16 @@
 | AI assessment | DeepSeek-backed analysis of supplied engagement records | Advisory/documentation workflow; not live scanning |
 | Agent workflow | Intake, scope review, planning, evidence, findings, report stages | Partial; several stages review records rather than execute agents |
 | Findings and issues | Finding records can be read from engagement data and filtered | Partial; no complete finding lifecycle or validation engine |
-| Evidence | User-supplied evidence notes | Partial; no complete artifact store / chain-of-custody workflow verified |
+| Evidence | Normalized evidence metadata/API, private workspace-scoped object bucket, SHA-256 hashing and short-lived signed access | Partial; malware scanning, retention automation and full chain-of-custody remain gaps |
 | Reports | Markdown, print-to-PDF, SARIF export | Partial; report templates and delivery workflows need parity review |
 | PR reviews | Workspace record management for review notes | Partial; automated provider-backed PR review not verified |
 | Repositories and domains | Workspace-scoped inventory records | Partial; discovery and continuous monitoring not verified |
 | Perimeter and asset discovery | Inventory and review records | Partial; no live discovery engine verified |
 | Supply chain and containers | Component and container inventory records | Partial; no dependency or image scanning engine verified |
 | Knowledge | Reference and notes records | Partial; no retrieval/indexing lifecycle verified |
-| Integrations | Setup notes and connection guidance | Partial; provider OAuth, webhook lifecycle and sync jobs not verified |
+| Integrations | Workspace-scoped provider registry, admin-only management, event history and trusted-state guard | Partial; provider OAuth callbacks, token vault, webhooks and sync jobs remain gaps |
 | Analytics | Dashboard summaries | Partial; complete scan/usage analytics not verified |
-| Audit history | Workspace audit metadata | Foundation present; coverage must be expanded as features are added |
+| Audit history | Workspace audit metadata plus task and integration event histories | Foundation present; expand coverage for future provider and report actions |
 | CTF Arena | Existing challenge experience | Preserve; do not remove or replace |
 
 ## Product capability workstreams
@@ -44,14 +44,14 @@
 ### 2. Engagement and agent workspace
 - Engagement lifecycle and reusable scope/authorization records.
 - Explicit separation between planning, record analysis, simulated workflows and any future live execution.
-- Agent/task state model with pause, resume, approval, cancellation and failure states.
+- Agent/task state model with pause, resume, approval, cancellation and failure states (implemented as planning-only task records with database-enforced transitions).
 - Human approval gates and immutable event history for consequential actions.
 - Clear indication of which outputs are AI-generated and which evidence was user-supplied.
 
 ### 3. Findings and evidence
 - Finding lifecycle: draft, needs-review, confirmed, accepted-risk, false-positive, resolved and reopened.
 - Severity, confidence, affected asset, source, evidence references and remediation status.
-- Evidence metadata, file references, uploader, timestamps, hashes and access controls.
+- Evidence metadata, private file references, uploader, timestamps, hashes and workspace-scoped access controls.
 - No claim that a finding is validated unless the validation evidence is actually present.
 
 ### 4. Attack-surface inventory
@@ -61,7 +61,7 @@
 - Inventory records must not be presented as the result of an automated scan.
 
 ### 5. Provider integrations
-- Provider connection state, scopes, last sync, sync errors and disconnect lifecycle.
+- Provider connection registry, requested scopes, last-sync metadata, sync-error fields and disconnect lifecycle (registry foundation implemented; OAuth and sync not wired).
 - Credentials held only in server-side secret storage; never in module notes or browser storage.
 - Webhook signature verification, replay protection, idempotency and delivery history.
 - Integration actions must be permission-checked and auditable.
