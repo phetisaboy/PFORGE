@@ -22,6 +22,8 @@ type Finding = {
   status?: string;
   description?: string;
   createdAt?: string;
+  engagement_id?: string;
+  source_type?: string;
 };
 
 const RECORD_PREFIX = "pforge-module-records-v1-";
@@ -195,20 +197,49 @@ function IssuesWorkspace() {
   } = useWorkspaceEngagements();
   const [query, setQuery] = useState("");
   const [severity, setSeverity] = useState("all");
+  const [normalizedFindings, setNormalizedFindings] = useState<Finding[]>([]);
+  const [normalizedError, setNormalizedError] = useState("");
 
-  const findings = useMemo(() => engagements.flatMap((record) => {
+  useEffect(() => {
+    if (mode !== "cloud" || !workspaceId) return;
+    let cancelled = false;
+    async function loadNormalizedFindings() {
+      try {
+        const response = await fetch("/api/engagement-findings?workspaceId=" + encodeURIComponent(workspaceId), { cache: "no-store" });
+        const result = await response.json() as { error?: string; findings?: Finding[] };
+        if (!response.ok) throw new Error(result.error || "Normalized findings could not be loaded.");
+        if (!cancelled) {
+          setNormalizedFindings(Array.isArray(result.findings) ? result.findings : []);
+          setNormalizedError("");
+        }
+      } catch (cause) {
+        if (!cancelled) setNormalizedError(cause instanceof Error ? cause.message : "Normalized findings could not be loaded.");
+      }
+    }
+    void loadNormalizedFindings();
+    return () => { cancelled = true; };
+  }, [workspaceId, mode]);
+
+  const findings = useMemo(() => {
+    const legacy = engagements.flatMap((record) => {
     const rawFindings = record.data?.findings;
     if (!Array.isArray(rawFindings)) return [];
 
-    return rawFindings
-      .filter((value): value is Finding =>
-        !!value && typeof value === "object" && !Array.isArray(value)
-      )
-      .map((finding) => ({
-        ...finding,
-        engagementName: record.name || "Unnamed engagement",
-      }));
-  }), [engagements]);
+      return rawFindings
+        .filter((value): value is Finding =>
+          !!value && typeof value === "object" && !Array.isArray(value)
+        )
+        .map((finding) => ({
+          ...finding,
+          engagementName: record.name || "Unnamed engagement",
+        }));
+    });
+    const normalized = normalizedFindings.map((finding) => ({
+      ...finding,
+      engagementName: engagements.find((record) => record.id === finding.engagement_id)?.name || "Workspace engagement",
+    }));
+    return [...normalized, ...legacy];
+  }, [engagements, normalizedFindings]);
 
   const filtered = useMemo(() => findings.filter((item) => {
     const searchable =
@@ -230,7 +261,7 @@ function IssuesWorkspace() {
           <div>
             <h2 className="font-semibold text-white">Workspace findings</h2>
             <p className="mt-1 text-sm text-slate-400">
-              Findings are read from the selected workspace engagement records.
+              Findings include normalized workspace records and older engagement notes.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -256,6 +287,7 @@ function IssuesWorkspace() {
           </div>
         </div>
         {error && <p role="status" className="mt-3 text-xs text-amber-300">{error}</p>}
+        {normalizedError && <p role="status" className="mt-2 text-xs text-amber-300">{normalizedError}</p>}
       </Panel>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
