@@ -1,171 +1,184 @@
+<div align="center">
+
 # PFORGE
 
-<p align="center">
-  <strong>PFORGE — AI SECURITY WORKSPACE</strong><br/>
-  <em>Organize assessments. Review evidence. Turn security work into clear, actionable records.</em>
+### The AI-assisted security workspace for structured assessment work.
+
+**Plan with context. Organize evidence. Review findings. Deliver clearer security reports.**
+
+<p>
+  <a href="https://github.com/phetisaboy/probeforge/actions/workflows/ci.yml"><img src="https://github.com/phetisaboy/probeforge/actions/workflows/ci.yml/badge.svg?branch=main" alt="PFORGE CI"></a>
+  <a href="https://github.com/phetisaboy/probeforge/actions/workflows/codeql.yml"><img src="https://github.com/phetisaboy/probeforge/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
+  <img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js" alt="Next.js 16">
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Supabase-powered-3ECF8E?logo=supabase&logoColor=white" alt="Supabase">
 </p>
 
-<p align="center">
-  <a href="https://github.com/phetisaboy/probeforge">Repository</a>
-  ·
-  <a href="https://github.com/phetisaboy/probeforge/issues">Issues</a>
-  ·
-  <a href="https://github.com/phetisaboy/probeforge/pulls">Pull requests</a>
+<p>
+  <a href="https://github.com/phetisaboy/probeforge">GitHub</a> ·
+  <a href="https://github.com/phetisaboy/probeforge/issues">Report an issue</a> ·
+  <a href="https://github.com/phetisaboy/probeforge/pulls">Contribute</a>
 </p>
+
+</div>
 
 ---
 
-PFORGE is a workspace for managing authorized security-assessment work. It brings engagement records, scope notes, evidence, findings, AI-assisted documentation review, tasks, and reporting into one place.
+## PFORGE Overview
 
-The project is under active development. Its AI workflow currently reviews saved engagement information and supplied documentation; it is **not** an autonomous penetration-testing engine and does not interact with assessment targets.
+PFORGE is an AI-assisted security workspace for teams and individuals managing authorized security assessments. It brings workspace management, engagement records, scope notes, evidence, findings, review tasks, activity history and reporting together in one application.
 
-## At a glance
+The goal is to make security work easier to track, explain and improve — from the first engagement record to the final report.
 
-| | |
+> **Current capability:** PFORGE's AI workflow reviews saved engagement records and documentation supplied by the user. It does not currently run live penetration tests, scan targets, or execute exploits.
+
+## What PFORGE helps you do
+
+- **Manage security engagements** — organize assessment records inside dedicated workspaces.
+- **Keep teams and access organized** — manage workspace membership and role-based permissions.
+- **Review with AI assistance** — use specialist review stages to examine scope, evidence and finding documentation.
+- **Track evidence and findings** — keep records workspace-scoped, with private evidence storage and provenance context.
+- **Coordinate follow-up work** — turn recommendations into workspace tasks with controlled state transitions and approvals.
+- **Build useful reports** — prepare Markdown, printable PDF and SARIF exports.
+- **Maintain an audit trail** — review saved run history and relevant workspace activity.
+
+## Core workspace
+
+| Area | What it provides |
 |---|---|
-| **Application** | Next.js App Router, React and TypeScript |
-| **Styling** | Tailwind CSS |
-| **Identity and data** | Supabase Auth, Postgres and Row Level Security |
-| **AI provider** | DeepSeek API, called from server-side routes |
-| **Quality checks** | ESLint, production build, auth/workspace smoke tests and CodeQL |
-| **Status** | Active development — not production-certified |
+| **Dashboard** | A workspace-level view of assessment activity and records |
+| **AI Workspace** | AI-assisted planning and documentation review |
+| **Pentests** | Engagement organization and assessment records |
+| **Issues & Findings** | Structured finding records and triage context |
+| **Evidence** | Private evidence files, metadata and digest information |
+| **Task Board** | Follow-up recommendations, task states and approvals |
+| **Repositories & Domains** | Workspace inventory records |
+| **Attack Surface & Assets** | Inventory foundations for perimeter and asset records |
+| **Supply Chain & Containers** | Workspace security record areas |
+| **Integrations** | Provider registry and connection-state foundation |
+| **Reports & Past Runs** | Exportable reports and saved review history |
+| **CTF Arena** | A dedicated challenge and learning area |
 
-## What’s in the workspace
+Some areas are still evolving. A module or navigation item does not necessarily mean that a third-party provider is connected or that every workflow is complete.
 
-### Engagement management
-- Workspace creation, membership and switching.
-- Engagement records scoped to the active workspace.
-- Role-aware access for owners, admins, members and viewers.
-- Server-side authorization checks and row-level database policies.
+## AI-assisted review workflow
 
-### AI-assisted review
-- Specialist review stages for scope, evidence and finding documentation.
+PFORGE organizes its documentation review into specialist stages. Each stage contributes a focused perspective before the coordinator assembles the overall review.
+
+```text
+      Saved engagement and supplied documents
+                       |
+                       v
+                Scope reviewer
+                       |
+                       v
+               Evidence reviewer
+                       |
+                       v
+        Finding documentation reviewer
+                       |
+                       v
+          Coordinator and report writer
+                       |
+                       v
+          Saved review, trace and history
+                       |
+                       v
+             Human review and decisions
+```
+
+### Review capabilities
+
+- Specialist review for scope, evidence and finding documentation.
 - Coordinator synthesis and report drafting.
 - Quick, Standard and Deep planning-depth options.
-- Activity trace, saved run history and partial/failure status visibility.
+- Activity trace with stage-level outcomes.
+- Workspace-scoped run history, including partial and failed outcomes.
+- Human-controlled task approval and follow-up.
 
-**Important:** these stages analyze saved records and supplied documents. They do not scan, probe, exploit, or otherwise contact a target.
+AI output is advisory. Reviewers remain responsible for checking its accuracy, context and conclusions.
 
-### Evidence and findings
-- Workspace-scoped evidence and finding records.
-- Private evidence-file storage and authorized file access.
-- SHA-256 file digests and explicit provenance status.
-- Findings are not treated as verified merely because AI or a user recorded them.
+## Evidence, findings and reporting
 
-### Tasks and collaboration
-- Recommendations can be saved to the workspace task system.
-- Task state transitions are enforced by the server and database.
-- Approval decisions are restricted to authorized workspace roles.
-- Run events and audit metadata support traceability.
+PFORGE provides a structured place to record security observations and supporting material.
 
-### Reporting and visibility
+- Workspace-scoped finding and evidence records.
+- Private evidence-file storage with authorized access.
+- SHA-256 file digests.
+- Explicit provenance context so unverified records are not presented as confirmed.
 - Markdown report export.
 - Browser print-to-PDF output.
 - SARIF 2.1.0 export.
-- Past Runs, workspace inventory and audit history.
 
-### Additional modules
-The application also includes workspace areas for repositories, domains, perimeter, asset discovery, supply chain, containers, knowledge, integrations, PR review records, and the CTF Arena.
+An AI-generated finding is not automatically a validated vulnerability. Validation requires appropriate evidence and human review.
 
-Some modules are foundations or placeholders rather than complete provider integrations. See the development notes below before relying on any integration or automation.
+## Technology
 
-## How the AI review workflow works
+| Layer | Technology |
+|---|---|
+| Web application | Next.js 16 App Router |
+| UI | React 19, TypeScript and Tailwind CSS |
+| Authentication | Supabase Auth |
+| Database | Supabase Postgres and Row Level Security |
+| AI review | DeepSeek API through server-side routes |
+| Quality and security | ESLint, production build, GitHub Actions and CodeQL |
 
-```text
-Saved engagement + supplied documentation
-                    |
-                    v
-             Scope reviewer
-                    |
-                    v
-            Evidence reviewer
-                    |
-                    v
-      Finding documentation reviewer
-                    |
-                    v
-       Coordinator and report writer
-                    |
-                    v
-       Review trace + saved run history
-                    |
-                    v
-       Human review and task decisions
-```
+## Quick start
 
-The workflow is designed to make review work easier to organize and explain. Its output is advisory and must be checked by a qualified human.
-
-## Responsible use and security boundaries
-
-PFORGE is intended for lawful, authorized security work.
-
-- Only use it in connection with systems and information you are authorized to assess.
-- An authorization confirmation is a user attestation; PFORGE does not independently establish legal authority.
-- AI-generated plans, reports and findings are not proof that a live penetration test occurred.
-- The current AI review workflow has no live target-scanning or exploitation capability.
-- Any future execution capability must be separately designed, isolated, scope-restricted, approval-gated, logged and security-reviewed.
-- Never commit secrets, service-role keys, OAuth credentials or AI provider keys. Keep private credentials in server-side environment configuration.
-
-## Technology stack
-
-- **Next.js 16** — App Router
-- **React 19** and **TypeScript**
-- **Tailwind CSS**
-- **Supabase** — Auth, Postgres, Row Level Security and server-side session support
-- **DeepSeek API** — server-side AI review stages
-- **GitHub Actions** — CI checks and CodeQL analysis
-
-## Run locally
-
-### Prerequisites
+### Requirements
 
 - Node.js 22 or a compatible current LTS release
 - npm
-- A dedicated Supabase project for development
+- A dedicated Supabase project
+- A DeepSeek API key for AI-assisted review
 
-### Setup
+### 1. Clone the repository
 
-1. Clone the repository and enter the frontend directory:
+```bash
+git clone https://github.com/phetisaboy/probeforge.git
+cd probeforge/frontend
+```
 
-   ```bash
-   git clone https://github.com/phetisaboy/probeforge.git
-   cd probeforge/frontend
-   ```
+### 2. Install dependencies
 
-2. Install dependencies:
+```bash
+npm install
+```
 
-   ```bash
-   npm install
-   ```
+### 3. Configure environment variables
 
-3. Create your local environment file:
+Copy the example file:
 
-   ```bash
-   cp .env.example .env.local
-   ```
+```bash
+cp .env.example .env.local
+```
 
-4. Configure the required values in `.env.local`:
+Set the required values in `.env.local`:
 
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-   - `NEXT_PUBLIC_SITE_URL`
-   - `DEEPSEEK_API_KEY`
+```env
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+NEXT_PUBLIC_SITE_URL=
+DEEPSEEK_API_KEY=
+```
 
-   Keep server-only credentials out of browser code and source control.
+Keep private credentials server-side. Never expose service-role keys, OAuth secrets or AI provider keys through browser code or `NEXT_PUBLIC_*` variables.
 
-5. Apply the database migrations in the documented order. See [Supabase setup](frontend/SUPABASE_SETUP.md).
+### 4. Apply database migrations
 
-6. Start the development server:
+Follow the migration order and configuration guidance in [frontend/SUPABASE_SETUP.md](frontend/SUPABASE_SETUP.md).
 
-   ```bash
-   npm run dev
-   ```
+### 5. Start the development server
 
-Open the local URL printed by Next.js.
+```bash
+npm run dev
+```
 
-### Quality checks
+Open the local address printed by Next.js.
 
-Run these commands from the `frontend` directory:
+### Run quality checks
+
+From the `frontend` directory:
 
 ```bash
 npm run lint
@@ -173,35 +186,46 @@ npm run build
 node scripts/auth-workspace-smoke.mjs
 ```
 
-The smoke test requires the relevant local environment and services to be configured. GitHub Actions also runs the repository's configured CI and CodeQL checks.
+The smoke test requires the relevant environment and services to be configured. Passing automated checks does not replace live verification of authentication, email delivery, OAuth, tenant isolation or external provider setup.
 
-## Configuration and database notes
+## Responsible use
 
-See [`frontend/SUPABASE_SETUP.md`](frontend/SUPABASE_SETUP.md) for environment variables, migration order, authentication URLs, OAuth configuration and live verification guidance.
+PFORGE is intended for lawful, authorized security work.
 
-Do not use production credentials for local development. Do not expose Supabase service-role keys or AI provider keys through `NEXT_PUBLIC_*` variables.
+- Use it only with systems, records and information you are permitted to assess.
+- An authorization confirmation is a user attestation; PFORGE does not independently verify legal authority.
+- The current AI review workflow analyzes saved records and supplied documentation. It does not contact targets or perform live scanning or exploitation.
+- Plans, reports and findings must not be represented as proof that a live penetration test was performed.
+- Any future assessment execution capability requires separate isolated infrastructure, strict scope controls, human approval gates, audit logging and security review.
 
-## Development status
+## Project status
 
-PFORGE is actively being built. Passing automated checks means the configured checks passed; it does **not** establish that every production integration or multi-user scenario has been verified.
+PFORGE is under active development. The current repository contains working workspace, engagement, evidence, finding, task, review-history and reporting foundations alongside modules that still need implementation or provider configuration.
 
-The following areas still require implementation, configuration or live verification:
+Areas requiring further work include:
 
-- Live assessment execution and any associated isolated runtime.
-- Full external-provider OAuth, webhook, synchronization and revocation lifecycles.
+- A separately designed and isolated live assessment runtime.
+- Complete third-party OAuth, webhook, synchronization and revocation lifecycles.
 - User-facing CI/CD assessment workflows.
-- Complete billing, entitlements and usage metering.
-- Application-level AI quotas and per-workspace usage controls.
-- Additional cross-workspace authorization, evidence lifecycle and integration security testing.
+- Billing, entitlements and usage accounting.
+- Application-level AI quotas and workspace usage controls.
+- Further cross-workspace authorization, evidence lifecycle and integration security testing.
 
-Do not interpret a visible module, navigation item or placeholder page as proof that its external service is connected.
+Do not assume that a planned capability or placeholder is already operational.
 
-## Project documentation
+## Documentation
 
-- [Supabase setup and migrations](frontend/SUPABASE_SETUP.md)
-- [Strix capability comparison and implementation gaps](docs/STRIX_CAPABILITY_MATRIX.md)
+- [Supabase setup and database migrations](frontend/SUPABASE_SETUP.md)
+- [Strix capability comparison and PFORGE gaps](docs/STRIX_CAPABILITY_MATRIX.md)
 - [Strix-inspired foundation notes](docs/STRIX_PARITY_FOUNDATION.md)
+
+## Contributing
+
+Issues, suggestions and improvements are welcome. Please open an issue to discuss a substantial change before submitting a pull request.
+
+- [Open an issue](https://github.com/phetisaboy/probeforge/issues)
+- [Browse pull requests](https://github.com/phetisaboy/probeforge/pulls)
 
 ## License
 
-See the repository's [LICENSE](LICENSE) file for the applicable terms.
+See [LICENSE](LICENSE) for the applicable license terms.
