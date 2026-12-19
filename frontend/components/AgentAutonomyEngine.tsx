@@ -573,6 +573,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
           runCount: previous.runCount + 1,
           paused: false,
           history: [historyItem, ...previous.history.filter((item) => item.id !== runId)].slice(0, 30),
+          events: previous.events,
         };
       });
 
