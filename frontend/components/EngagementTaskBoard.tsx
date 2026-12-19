@@ -211,7 +211,7 @@ export default function EngagementTaskBoard({
                 {task.description && <p className="mt-3 whitespace-pre-wrap text-xs leading-5 text-slate-400">{task.description}</p>}
                 <p className="mt-3 text-[10px] uppercase tracking-wide text-amber-200/80">Execution mode: {task.execution_mode}</p>
 
-                <div className="mt-3 flex flex-wrap gap-2">
+                {canEdit && <div className="mt-3 flex flex-wrap gap-2">
                   {task.status === "queued" && <button disabled={saving} onClick={() => void updateTask(task, { status: "planning" })} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200 disabled:opacity-50">Start planning</button>}
                   {task.status === "planning" && <button disabled={saving} onClick={() => void updateTask(task, { status: "awaiting_approval" })} className="rounded-lg border border-amber-400/20 px-3 py-2 text-xs text-amber-200 disabled:opacity-50">Request approval</button>}
                   {task.status === "planning" && <button disabled={saving} onClick={() => void updateTask(task, { status: "completed" })} className="rounded-lg border border-emerald-400/20 px-3 py-2 text-xs text-emerald-200 disabled:opacity-50">Mark review complete</button>}
@@ -221,7 +221,7 @@ export default function EngagementTaskBoard({
                   {task.status === "paused" && <button disabled={saving} onClick={() => void updateTask(task, { status: "planning" })} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200 disabled:opacity-50">Resume planning</button>}
                   {task.status === "failed" && <button disabled={saving} onClick={() => void updateTask(task, { status: "planning" })} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-200 disabled:opacity-50">Retry planning</button>}
                   {(task.status === "queued" || task.status === "planning" || task.status === "awaiting_approval") && <button disabled={saving} onClick={() => void updateTask(task, { status: "paused" })} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-400 disabled:opacity-50">Pause</button>}
-                </div>
+                </div>}
 
                 {taskEvents.length > 0 && <details className="mt-4 border-t border-white/10 pt-3">
                   <summary className="cursor-pointer text-xs text-slate-400">Task history ({taskEvents.length})</summary>
