@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -12,6 +15,9 @@ const sections = [
 ];
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-6">
       <header className="border-b border-white/[0.08] pb-5">
@@ -23,7 +29,13 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
         <aside aria-label="Settings navigation" className="h-fit rounded-xl border border-white/[0.08] bg-[#0b0b0b] p-2 lg:sticky lg:top-5">
           <nav className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
             {sections.map((section) => {
-              const active = section.href === "/settings";
+              const [targetPath, targetQuery] = section.href.split("?");
+              const targetView = targetQuery ? new URLSearchParams(targetQuery).get("view") : null;
+              const active = targetPath === "/settings"
+                ? pathname === "/settings"
+                : targetView
+                  ? pathname === targetPath && searchParams.get("view") === targetView
+                  : pathname === targetPath || pathname.startsWith(targetPath + "/");
               return (
                 <Link key={section.href} href={section.href}
                   className={`rounded-lg px-3 py-3 transition-colors ${active ? "bg-white/[0.10] text-white" : "text-neutral-400 hover:bg-white/[0.05] hover:text-white"}`}>
