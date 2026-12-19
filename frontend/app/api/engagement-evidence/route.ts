@@ -225,13 +225,6 @@ export async function DELETE(request: NextRequest) {
   if (existing.error) return fail("The evidence record could not be loaded.", existing.error.code === "42501" ? 403 : 500);
   if (!existing.data) return fail("Evidence not found or not accessible. Only its creator or a workspace owner/admin may delete it.", 404);
 
-  if (existing.data.storage_path) {
-    const removal = await supabase.storage
-      .from("pforge-engagement-evidence")
-      .remove([existing.data.storage_path]);
-    if (removal.error) return fail("The private evidence file could not be removed; the metadata record was retained.", 500);
-  }
-
   const { data, error } = await supabase
     .from("engagement_evidence")
     .delete()
@@ -243,5 +236,19 @@ export async function DELETE(request: NextRequest) {
   if (error) return fail("The evidence metadata could not be deleted.", error.code === "42501" ? 403 : 500);
   if (!data) return fail("Evidence metadata not found or not accessible.", 404);
 
-  return NextResponse.json({ deleted: true, id: data.id }, { headers: PRIVATE_HEADERS });
+  // Delete the authorized metadata row before attempting object cleanup. This
+  // prevents a failed storage permission check from leaving a broken evidence
+  // record that points to a file that has already been removed.
+  let fileCleanupPending = false;
+  if (existing.data.storage_path) {
+    const removal = await supabase.storage
+      .from("pforge-engagement-evidence")
+      .remove([existing.data.storage_path]);
+    fileCleanupPending = !!removal.error;
+  }
+
+  return NextResponse.json(
+    { deleted: true, id: data.id, fileCleanupPending },
+    { headers: PRIVATE_HEADERS },
+  );
 }
