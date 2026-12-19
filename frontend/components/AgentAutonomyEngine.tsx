@@ -42,6 +42,16 @@ type RunHistoryItem = {
   review: AgentReview;
 };
 
+type RunEvent = {
+  id: string;
+  runId: string;
+  eventType: string;
+  stage: string;
+  status: string;
+  summary: string;
+  createdAt: string;
+};
+
 type SavedState = {
   lifecycleVersion?: number;
   tasks: Task[];
@@ -50,6 +60,7 @@ type SavedState = {
   runCount: number;
   paused: boolean;
   history: RunHistoryItem[];
+  events: RunEvent[];
 };
 
 type Props = {
@@ -65,6 +76,7 @@ const EMPTY_STATE: SavedState = {
   runCount: 0,
   paused: false,
   history: [],
+  events: [],
 };
 
 function makeId() {
@@ -201,8 +213,18 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
         const query = new URLSearchParams({ workspaceId, engagementId });
         const response = await fetch(`/api/pentest-agent/orchestrate?${query.toString()}`, { cache: "no-store" });
         if (!response.ok) return;
-        const payload = await response.json() as { runs?: Array<Record<string, unknown>> };
+        const payload = await response.json() as { runs?: Array<Record<string, unknown>>; events?: Array<Record<string, unknown>> };
         if (cancelled || !Array.isArray(payload.runs)) return;
+
+        const events: RunEvent[] = Array.isArray(payload.events) ? payload.events.slice(-100).map((entry) => ({
+          id: asText(entry.id, makeId()),
+          runId: asText(entry.run_id),
+          eventType: asText(entry.event_type, "event"),
+          stage: asText(entry.stage),
+          status: asText(entry.status),
+          summary: asText(entry.summary),
+          createdAt: asText(entry.created_at),
+        })) : [];
 
         const history: RunHistoryItem[] = payload.runs.slice(0, 30).map((entry) => {
           const result = asRecord(entry.result);
@@ -242,7 +264,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
 
         const latest = payload.runs[0];
         if (!latest) {
-          setSaved((previous) => ({ ...previous, history }));
+          setSaved((previous) => ({ ...previous, history, events }));
           return;
         }
 
@@ -285,6 +307,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
           lastRun: asText(latest.created_at, asText(latestResult.completedAt, previous.lastRun || "")) || null,
           runCount: Math.max(previous.runCount, payload.runs?.length || 0),
           history,
+          events,
         }));
       } catch {
         // History remains optional until the migration is applied to the connected Supabase project.
@@ -855,6 +878,23 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
                 </button>
               )) : <p className="text-xs text-slate-500">No saved review runs yet.</p>}
             </div>
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0b1222] p-4">
+            <h3 className="text-sm font-semibold text-white">Persistent run timeline</h3>
+            <p className="mt-1 text-[10px] text-slate-500">Append-only events from the connected workspace.</p>
+            <ol className="mt-3 space-y-2">
+              {saved.events.slice(-12).reverse().map((event) => (
+                <li key={event.id} className="border-l border-white/10 pl-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] font-medium text-slate-200">{event.stage || "Review run"} · {event.eventType.replaceAll("_", " ")}</span>
+                    <span className="text-[10px] text-slate-500">{event.createdAt ? new Date(event.createdAt).toLocaleTimeString() : ""}</span>
+                  </div>
+                  <p className="mt-1 text-[10px] leading-4 text-slate-400">{event.summary}</p>
+                </li>
+              ))}
+              {!saved.events.length && <li className="text-xs text-slate-500">No persistent run events yet. Apply the event-history migration before the next review.</li>}
+            </ol>
           </div>
 
           <div className="rounded-2xl border border-white/[0.08] bg-[#0b1222] p-4">
