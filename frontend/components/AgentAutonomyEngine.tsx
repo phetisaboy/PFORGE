@@ -631,7 +631,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
                       : "The latest review is saved. Continue with the prioritized recommendations or request another review."}
             </p>
 
-            {!canRun && <p className="mt-3 text-xs text-amber-200/80">Read-only access: AI reviews and task changes are limited to workspace editors.</p>}
+            {!canRun && <p className="mt-3 text-xs text-amber-200/80">AI reviews and task changes require editor access in a connected cloud workspace.</p>}
             <div className="mt-4 space-y-2">
               <button type="button" onClick={runAgent} disabled={!canRun || running || saved.paused} className="w-full rounded-xl bg-neutral-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-neutral-300 disabled:cursor-not-allowed disabled:opacity-50">
                 {running ? "Reviewing records..." : saved.review ? "Run review again" : "Start AI review"}
