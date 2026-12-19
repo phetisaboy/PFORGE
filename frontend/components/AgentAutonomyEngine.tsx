@@ -216,7 +216,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
         const payload = await response.json() as { runs?: Array<Record<string, unknown>>; events?: Array<Record<string, unknown>> };
         if (cancelled || !Array.isArray(payload.runs)) return;
 
-        const events: RunEvent[] = Array.isArray(payload.events) ? payload.events.slice(-100).map((entry) => ({
+        const events: RunEvent[] = Array.isArray(payload.events) ? payload.events.slice(0, 100).map((entry) => ({
           id: asText(entry.id, makeId()),
           runId: asText(entry.run_id),
           eventType: asText(entry.event_type, "event"),
@@ -901,7 +901,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
               </div>
             )}
             <ol className="mt-3 space-y-2">
-              {saved.events.slice(-12).reverse().map((event) => (
+              {saved.events.slice(0, 12).map((event) => (
                 <li key={event.id} className="border-l border-white/10 pl-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[10px] font-medium text-slate-200">{event.stage || "Review run"} · {event.eventType.replaceAll("_", " ")}</span>
