@@ -73,7 +73,7 @@ export default function SecurityRecordsPanel({ workspaceId, engagementId, mode }
         if (uploadFile.size > 10 * 1024 * 1024) throw new Error("Evidence files must be 10 MB or smaller.");
         const hashBuffer = await crypto.subtle.digest("SHA-256", await uploadFile.arrayBuffer());
         digest = Array.from(new Uint8Array(hashBuffer)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
-        const safeName = uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "evidence";
+        const safeName = uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/\.{2,}/g, "_").slice(0, 120) || "evidence";
         objectPath = workspaceId + "/" + engagementId + "/" + crypto.randomUUID() + "-" + safeName;
         const upload = await supabase!.storage.from("pforge-engagement-evidence").upload(objectPath, uploadFile, {
           contentType: uploadFile.type,
@@ -133,7 +133,7 @@ export default function SecurityRecordsPanel({ workspaceId, engagementId, mode }
     <section className="space-y-4 rounded-2xl border border-white/10 bg-slate-950/55 p-4 shadow-lg shadow-black/10">
       <div>
         <h3 className="font-semibold text-white">{mode === "findings" ? "Normalized findings register" : "Evidence register"}</h3>
-        <p className="mt-1 text-xs leading-5 text-slate-400">{mode === "findings" ? "Workspace-scoped findings with provenance, status, severity and remediation. Records are not automatically validated." : "Workspace-scoped evidence metadata and references. Private file uploads are not enabled yet."}</p>
+        <p className="mt-1 text-xs leading-5 text-slate-400">{mode === "findings" ? "Workspace-scoped findings with provenance, status, severity and remediation. Records are not automatically validated." : "Workspace-scoped evidence metadata and references. Private evidence metadata and file uploads are workspace-scoped; uploaded files are stored in the private evidence bucket."}</p>
       </div>
       <form onSubmit={submit} className="grid gap-3 rounded-xl border border-white/10 bg-slate-900/50 p-4 md:grid-cols-2">
         <label className={labelClass}>{mode === "findings" ? "Finding title" : "Evidence title"}
