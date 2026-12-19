@@ -64,7 +64,7 @@ create table if not exists public.engagement_evidence (
     references public.engagements(id, workspace_id) on delete cascade,
   constraint engagement_evidence_finding_workspace_fk
     foreign key (finding_id, workspace_id)
-    references public.engagement_findings(id, workspace_id) on delete set null
+    references public.engagement_findings(id, workspace_id) on delete set null (finding_id)
 );
 
 create index if not exists engagement_evidence_workspace_created_idx
