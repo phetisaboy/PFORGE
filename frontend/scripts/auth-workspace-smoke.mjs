@@ -160,6 +160,84 @@ try {
 
 
   await check(
+    "Finding API rejects unauthenticated reads",
+    fetch(`${origin}/api/engagement-findings?workspaceId=00000000-0000-4000-8000-000000000000`, {
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Finding API rejects unauthenticated writes",
+    fetch(`${origin}/api/engagement-findings`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Finding API rejects unauthenticated updates",
+    fetch(`${origin}/api/engagement-findings`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Finding API rejects unauthenticated deletes",
+    fetch(`${origin}/api/engagement-findings?id=00000000-0000-4000-8000-000000000000&workspaceId=00000000-0000-4000-8000-000000000000`, {
+      method: "DELETE",
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Evidence API rejects unauthenticated reads",
+    fetch(`${origin}/api/engagement-evidence?workspaceId=00000000-0000-4000-8000-000000000000`, {
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Evidence API rejects unauthenticated writes",
+    fetch(`${origin}/api/engagement-evidence`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Evidence API rejects unauthenticated updates",
+    fetch(`${origin}/api/engagement-evidence`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "Evidence API rejects unauthenticated deletes",
+    fetch(`${origin}/api/engagement-evidence?id=00000000-0000-4000-8000-000000000000&workspaceId=00000000-0000-4000-8000-000000000000`, {
+      method: "DELETE",
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
     "Workspace audit API rejects unauthenticated reads",
     fetch(`${origin}/api/audit-logs?workspaceId=00000000-0000-4000-8000-000000000000`, {
       redirect: "manual",
