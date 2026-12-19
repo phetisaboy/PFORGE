@@ -18,7 +18,7 @@ create table if not exists public.engagement_agent_run_events (
     'in_progress', 'completed', 'failed', 'partial'
   )),
   summary text check (summary is null or char_length(summary) <= 500),
-  created_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
 );
 
 create index if not exists engagement_agent_run_events_run_created_idx
