@@ -238,8 +238,9 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
       try {
         const query = new URLSearchParams({ workspaceId, engagementId });
         const response = await fetch(`/api/pentest-agent/orchestrate?${query.toString()}`, { cache: "no-store" });
-        if (!response.ok) return;
-        const payload = await response.json() as { runs?: Array<Record<string, unknown>>; events?: Array<Record<string, unknown>> };
+        const payload = response.ok
+          ? await response.json() as { runs?: Array<Record<string, unknown>>; events?: Array<Record<string, unknown>> }
+          : { runs: [], events: [] };
         const taskResponse = await fetch(`/api/engagement-tasks?workspaceId=${encodeURIComponent(workspaceId)}&engagementId=${encodeURIComponent(engagementId)}`, { cache: "no-store" });
         const taskPayload = taskResponse.ok
           ? await taskResponse.json() as { tasks?: Array<Record<string, unknown>> }
@@ -502,7 +503,8 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
       const existingPayload = existingResponse.ok
         ? await existingResponse.json() as { tasks?: Array<Record<string, unknown>> }
         : null;
-      const existingTasks = Array.isArray(existingPayload?.tasks) ? existingPayload.tasks : [];
+      if (!existingResponse.ok || !existingPayload) throw new Error("The workspace task queue could not be checked before saving recommendations.");
+      const existingTasks = Array.isArray(existingPayload.tasks) ? existingPayload.tasks : [];
       for (const task of generatedTasks) {
         const existing = existingTasks.find((item) => asText(item.title).trim().toLowerCase() === task.title.trim().toLowerCase());
         if (existing) {
@@ -767,7 +769,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
                       </div>
                     ))}
                   </div>
-                ) : <p className="mt-3 text-sm text-slate-500">The action queue will appear after the first review.</p>}
+                ) : <p className="mt-3 text-sm text-slate-500">The action queue will appear after the first review and will be stored in the workspace.</p>}
               </article>
             </div>
           )}
@@ -776,7 +778,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
             <div className="rounded-2xl border border-white/[0.08] bg-[#0b1222] p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold text-white">Prioritized action queue</h3>
-                <span className="text-xs text-slate-500">Saved in this browser for this engagement</span>
+                <span className="text-xs text-slate-500">Persisted in this workspace across devices</span>
               </div>
               {saved.tasks.length === 0 ? (
                 <p className="mt-4 rounded-xl border border-dashed border-white/10 p-5 text-sm text-slate-500">No recommendations yet. Run the agent review to prepare the initial queue.</p>
@@ -792,7 +794,7 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
                         </div>
                       </div>
                       <p className="mt-2 text-sm leading-6 text-slate-400">{task.description}</p>
-                      {task.humanReviewRequired && <p className="mt-2 text-xs text-amber-300/80">{task.status === "awaiting_approval" ? "Marked as awaiting human review in this browser." : task.status === "completed" ? "Marked complete in this browser after human review." : "Human review is required before marking this task complete."}</p>}
+                      {task.humanReviewRequired && <p className="mt-2 text-xs text-amber-300/80">{task.status === "awaiting_approval" ? "Awaiting the workspace approval workflow." : task.status === "completed" ? "Completed and recorded in the workspace task history." : "Human review is required before marking this task complete."}</p>}
                       {canRun && <div className="mt-3 flex flex-wrap gap-2">
                         {task.status === "completed" ? (
                           <span className="text-xs text-emerald-300">Completed · immutable task history</span>
