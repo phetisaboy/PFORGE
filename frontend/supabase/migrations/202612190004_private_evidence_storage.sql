@@ -86,5 +86,11 @@ create policy "PFORGE workspace admins can delete evidence files"
 on storage.objects for delete to authenticated
 using (
   bucket_id = 'pforge-engagement-evidence'
-  and public.can_access_engagement_evidence_object(name, array['owner', 'admin'])
+  and (
+    public.can_access_engagement_evidence_object(name, array['owner', 'admin'])
+    or (
+      owner_id = (select auth.uid())::text
+      and public.can_access_engagement_evidence_object(name, array['owner', 'admin', 'member'])
+    )
+  )
 );
