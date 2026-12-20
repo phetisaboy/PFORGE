@@ -24,6 +24,11 @@ type Finding = {
   createdAt?: string;
   engagement_id?: string;
   source_type?: string;
+  confidence?: number | null;
+  category?: string;
+  affected_asset?: string;
+  remediation?: string;
+  updated_at?: string;
 };
 
 const RECORD_PREFIX = "pforge-module-records-v1-";
