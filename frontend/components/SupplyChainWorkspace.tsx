@@ -114,9 +114,31 @@ export default function SupplyChainWorkspace() {
 
   useEffect(() => {
     let cancelled = false;
-    void loadWorkspace().catch((cause) => {
-      if (!cancelled) setError(cause instanceof Error ? cause.message : "Workspace could not be loaded.");
-    }).finally(() => { if (!cancelled) setLoading(false); });
+    async function initialize() {
+      try {
+        const response = await fetch("/api/workspaces", { cache: "no-store" });
+        const payload = await response.json() as { error?: string; workspaces?: Workspace[] };
+        if (!response.ok) throw new Error(payload.error || "Workspace access is unavailable.");
+        const available = Array.isArray(payload.workspaces) ? payload.workspaces : [];
+        if (!available.length) throw new Error("No workspace is available for this account.");
+        const preferred = localStorage.getItem("pforge-active-workspace-v1");
+        const selected = available.find((item) => item.id === preferred) || available[0];
+        const recordsResponse = await fetch(`/api/module-records?workspaceId=${encodeURIComponent(selected.id)}&moduleKey=supply-chain`, { cache: "no-store" });
+        const recordsPayload = await recordsResponse.json() as { error?: string; records?: SavedImport[] };
+        if (!recordsResponse.ok) throw new Error(recordsPayload.error || "Supply-chain history could not be loaded.");
+        if (cancelled) return;
+        setWorkspaces(available);
+        setWorkspaceId(selected.id);
+        setRole(selected.role);
+        setImports(Array.isArray(recordsPayload.records) ? recordsPayload.records : []);
+        localStorage.setItem("pforge-active-workspace-v1", selected.id);
+      } catch (cause) {
+        if (!cancelled) setError(cause instanceof Error ? cause.message : "Workspace could not be loaded.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void initialize();
     return () => { cancelled = true; };
   }, []);
 
