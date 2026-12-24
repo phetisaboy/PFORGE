@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from .service_auth import AuthenticationError, ReplayStore, verify_keyring_request
 from .store import JobNotFoundError, JobStore
+from .engines import list_engines
 
 class JobCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -201,3 +202,9 @@ async def dispatch_approved_job(request: Request) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=409, detail="Job ID conflicts with an existing dispatch") from exc
     return {"accepted": True, "job_id": job["id"], "state": job["state"]}
+
+
+@app.get("/engines")
+def get_assessment_engines() -> list[dict[str, object]]:
+    """Expose the eight registered artifact-review engine contracts."""
+    return list_engines()
