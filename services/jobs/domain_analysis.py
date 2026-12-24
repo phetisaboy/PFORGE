@@ -231,7 +231,7 @@ def analyze_container(data: dict[str, Any]) -> dict[str, Any]:
         findings.append(_finding("container_user_not_declared", "review", "No USER instruction was found in the supplied Dockerfile text."))
     if re.search(r"(?im)^\s*ADD\s+", content):
         findings.append(_finding("container_add_instruction", "low", "ADD is present; review whether COPY would be more predictable."))
-    if re.search(r"(?im)^\s*--privileged\b", content) or re.search(r'"Privileged"\s*:\s*true', content):
+    if re.search(r"(?i)(?:^|\s)--privileged\b", content) or re.search(r'"Privileged"\s*:\s*true', content):
         findings.append(_finding("container_privileged_mode", "high", "The supplied configuration declares privileged container mode."))
     return _result("container", findings)
 
