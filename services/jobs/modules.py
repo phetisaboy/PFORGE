@@ -11,10 +11,10 @@ from typing import Any
 MAX_ARTIFACT_CHARS = 64 * 1024
 MAX_FINDINGS = 500
 SECRET_PATTERNS = (
-    ("possible_hardcoded_secret", re.compile(r"(?i)(api[_-]?key|secret|password|token)\\s*[:=]\\s*['\"][^'\"]{8,}['\"]")),
-    ("dynamic_code_execution", re.compile(r"\\b(eval|exec)\\s*\\(")),
-    ("shell_execution_flag", re.compile(r"(?i)shell\\s*=\\s*True")),
-    ("disabled_tls_verification", re.compile(r"(?i)(verify\\s*=\\s*False|CERT_NONE)")),
+    ("possible_hardcoded_secret", re.compile(r"(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*['\"][^'\"]{8,}['\"]")),
+    ("dynamic_code_execution", re.compile(r"\b(eval|exec)\s*\(")),
+    ("shell_execution_flag", re.compile(r"(?i)shell\s*=\s*True")),
+    ("disabled_tls_verification", re.compile(r"(?i)(verify\s*=\s*False|CERT_NONE)")),
 )
 
 
@@ -38,7 +38,7 @@ def document_review(data: dict[str, Any]) -> dict[str, Any]:
     findings = []
     for rule_id, pattern in SECRET_PATTERNS:
         for match in pattern.finditer(source):
-            line = source.count("\\n", 0, match.start()) + 1
+            line = source.count("\n", 0, match.start()) + 1
             findings.append({
                 "rule_id": rule_id,
                 "severity": "review",
@@ -145,12 +145,12 @@ def report_generation(data: dict[str, Any]) -> dict[str, Any]:
     lines = [f"# {title}", "", f"Findings recorded: {len(rows)}", "",
              "| Finding | Severity | Status |", "|---|---|---|"]
     for row in rows:
-        safe_title = row["title"].replace("|", "\\|").replace("\\n", " ")
+        safe_title = row["title"].replace("|", "\\|").replace("\n", " ")
         lines.append(f"| {safe_title} | {row['severity']} | {row['status']} |")
     lines.extend(["", "## Review note", "",
                   "This report contains supplied records. PFORGE has not independently validated these findings.",
                   ""])
-    return {"module": "report_generation", "finding_count": len(rows), "markdown": "\\n".join(lines)}
+    return {"module": "report_generation", "finding_count": len(rows), "markdown": "\n".join(lines)}
 
 
 def execute_module(job_type: str, input_data: dict[str, Any]) -> dict[str, Any]:
