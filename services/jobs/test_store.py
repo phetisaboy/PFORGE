@@ -43,6 +43,22 @@ class JobStoreTests(unittest.TestCase):
                 connection.execute("DELETE FROM job_events WHERE id = ?", (event_id,))
         self.assertEqual(self.store.list_events(job["id"])[0]["event_type"], "job_submitted")
 
+    def test_trusted_dispatch_is_idempotent_and_rejects_changed_payload(self):
+        job_id = "00000000-0000-4000-8000-000000000099"
+        payload = {"source_text": "print('safe')"}
+        first = self.store.create_dispatched_job(
+            job_id=job_id, workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data=payload)
+        second = self.store.create_dispatched_job(
+            job_id=job_id, workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data=payload)
+        self.assertEqual(first["id"], second["id"])
+        self.assertEqual(second["state"], "queued")
+        with self.assertRaisesRegex(ValueError, "cannot be reused"):
+            self.store.create_dispatched_job(
+                job_id=job_id, workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+                job_type="document_review", input_data={"source_text": "changed"})
+
     def test_unknown_job_raises(self):
         with self.assertRaises(JobNotFoundError):
             self.store.get_job("missing")
