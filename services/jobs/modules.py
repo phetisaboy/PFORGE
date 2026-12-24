@@ -9,6 +9,7 @@ import re
 from typing import Any
 
 from .domain_analysis import AnalysisInputError, analyze_domain
+from .advanced_analysis import AdvancedAnalysisError, analyze_python_source, match_osv_advisories
 
 MAX_ARTIFACT_CHARS = 64 * 1024
 MAX_FINDINGS = 500
@@ -38,6 +39,12 @@ def document_review(data: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(language, str) or len(language) > 40:
         raise ModuleInputError("language must be a short text label")
     findings = []
+    if language.lower() in {"python", "py"}:
+        try:
+            ast_result = analyze_python_source(source)
+            findings.extend(ast_result.get("findings", []))
+        except AdvancedAnalysisError as exc:
+            raise ModuleInputError(str(exc)) from exc
     for rule_id, pattern in SECRET_PATTERNS:
         for match in pattern.finditer(source):
             line = source.count("\n", 0, match.start()) + 1
@@ -162,8 +169,11 @@ def domain_review(data: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(engine_id, str) or not isinstance(artifact, dict):
         raise ModuleInputError("domain_review requires engine_id and an artifact object")
     try:
-        result = analyze_domain(engine_id, artifact)
-    except AnalysisInputError as exc:
+        if engine_id == "dependency" and isinstance(artifact.get("osv_advisories"), list):
+            result = match_osv_advisories(artifact.get("packages", []), artifact["osv_advisories"])
+        else:
+            result = analyze_domain(engine_id, artifact)
+    except (AnalysisInputError, AdvancedAnalysisError) as exc:
         raise ModuleInputError(str(exc)) from exc
     result["module"] = "domain_review"
     result["engine_id"] = engine_id
