@@ -29,6 +29,16 @@ class AssessmentJobMigrationContractTests(unittest.TestCase):
         self.assertNotIn("network_scan", self.foundation)
         self.assertNotIn("exploit_validation", self.foundation)
 
+    def test_domain_review_extension_is_forward_only_and_allowlisted(self):
+        extension = migration("202612240006_domain_review_job_type.sql")
+        self.assertIn("drop constraint if exists assessment_jobs_job_type_check", extension)
+        self.assertIn("'domain_review'", extension)
+        self.assertIn("'document_review'", extension)
+        self.assertIn("'sarif_import'", extension)
+        self.assertIn("'report_generation'", extension)
+        self.assertNotIn("network_scan", extension)
+        self.assertNotIn("exploit_validation", extension)
+
     def test_engagement_must_belong_to_same_workspace(self):
         self.assertIn("foreign key (engagement_id, workspace_id)", self.foundation)
         self.assertIn("references public.engagements(id, workspace_id)", self.foundation)
