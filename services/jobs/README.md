@@ -1,6 +1,6 @@
 # PFORGE Offline Assessment Job Service
 
-This local-development service accepts signed handoffs for Supabase-approved jobs and runs bounded offline processing over user-supplied artifacts. It supports source-pattern review, SARIF normalization, and report generation. It does not scan targets, make external network requests, execute submitted code, or invoke shell commands; its only network calls are the fixed loopback handoff and result callback.
+This local-development service accepts signed handoffs for Supabase-approved jobs and runs bounded offline processing over user-supplied artifacts. It supports source-pattern review, SARIF normalization, report generation, and an integrated eight-domain offline artifact-review job. It does not scan targets, make external network requests, execute submitted code, or invoke shell commands; its only network calls are the fixed loopback handoff and result callback.
 
 ## Local setup
 
@@ -48,6 +48,7 @@ The Pentests job queue accepts a JSON object (maximum 64 KiB):
 - `document_review`: `{"source_text":"...","language":"python"}`. Runs simple offline heuristics for potentially hardcoded secrets, dynamic code execution, shell execution flags, and disabled TLS verification. Results are heuristic review signals, not proof of vulnerabilities.
 - `sarif_import`: `{"sarif":{"version":"2.1.0","runs":[]}}` or a SARIF JSON string. Normalizes up to 500 supplied results and marks them unverified.
 - `report_generation`: `{"title":"Assessment","findings":[]}`. Generates Markdown from supplied records and explicitly records that findings have not been independently validated.
+- `domain_review`: `{"engine_id":"web","artifact":{"headers":{}}}`. Dispatches to one of the eight bounded offline analyzers (`web`, `api`, `network`, `cloud`, `source`, `dependency`, `container`, `infrastructure`). Supply the artifact shape documented in `domain_analysis.py`; all findings remain heuristic and unvalidated.
 
 ## Target registry and authorization scope foundation
 
@@ -68,7 +69,7 @@ The separate `services/jobs/domain_analysis.py` module now provides bounded, off
 
 Call `analyze_domain(engine_id, {"content": ...})` or the domain-specific function directly. API and cloud analyzers expect JSON content; network accepts a JSON object containing a `rules` array. The web analyzer accepts `{"artifact":{"headers":{...},"content":"..."}}`. Inputs are capped at 256 KiB and results are capped at 200 findings. Every finding is marked heuristic and unvalidated.
 
-These are initial artifact-review modules, not complete SAST/SCA/CSPM/container scanners and not live assessment engines. They do not fetch URLs, connect to IPs or cloud accounts, install packages, pull images, execute source, or modify infrastructure. The existing job queue still accepts only its three original job types; these domain analyzers are not yet wired into the queue/API.
+These are initial artifact-review modules, not complete SAST/SCA/CSPM/container scanners and not live assessment engines. They do not fetch URLs, connect to IPs or cloud accounts, install packages, pull images, execute source, or modify infrastructure. The eight-domain analyzer is now wired into the Python job module and the authenticated Next.js submission/dispatch contracts through the `domain_review` job type. A forward-only migration extends the database job-type allowlist. The migration must still be applied to the Supabase project, and the updated GitHub branch must pass CI before this integration can be considered verified end to end.
 
 ## Approval and authenticated handoff
 
@@ -76,7 +77,7 @@ These are initial artifact-review modules, not complete SAST/SCA/CSPM/container 
 2. An eligible workspace owner/admin approves it through the database approval function. Submitters cannot approve their own jobs.
 3. The Next.js dispatch route re-reads the job through the user's session-bound Supabase client and verifies that the database says `approval_status=approved` and `status=queued`.
 4. Next.js signs the exact JSON envelope with HMAC-SHA-256. The Python API verifies the signature, freshness, key ID, and one-time request ID before accepting it.
-5. The Python worker processes only the three allowlisted offline modules and records the result in its local SQLite store.
+5. The Python worker processes only the four allowlisted offline modules and records the result in its local SQLite store.
 6. The worker signs the terminal result and posts it to the fixed local Next.js callback. Next.js verifies the HMAC and calls the service-role-only Supabase RPC, which enforces approved-job state and one-time request IDs.
 
 The HMAC key must remain server-side. The browser never receives it. Replay tracking is SQLite-backed for local development only. The Python API rejects non-loopback clients and recognizable production runtimes. This is a local integration, not a production deployment.
