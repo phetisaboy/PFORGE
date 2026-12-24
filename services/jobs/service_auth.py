@@ -11,6 +11,7 @@ import re
 import sqlite3
 import time
 from pathlib import Path
+from collections.abc import Mapping
 
 _HEX_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _KEY_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
@@ -130,3 +131,27 @@ def verify_request(
     if not hmac.compare_digest(expected, signature):
         raise AuthenticationError("Request signature does not match")
     replay_store.claim(key_id, request_id, current_time)
+
+
+
+def verify_keyring_request(
+    keyring: Mapping[str, bytes], *, key_id: str, method: str, path: str,
+    timestamp: int, request_id: str, content_type: str, body: bytes,
+    signature: str, replay_store: ReplayStore, now: int | None = None,
+    max_age_seconds: int = 300,
+) -> None:
+    """Verify using an explicitly configured key ID, supporting bounded key rotation.
+
+    The caller owns key provisioning and retirement policy. Unknown IDs fail closed.
+    """
+    if not isinstance(keyring, Mapping):
+        raise AuthenticationError("Invalid service keyring")
+    secret = keyring.get(key_id)
+    if secret is None:
+        raise AuthenticationError("Unknown service key identifier")
+    verify_request(
+        secret, key_id=key_id, method=method, path=path, timestamp=timestamp,
+        request_id=request_id, content_type=content_type, body=body,
+        signature=signature, replay_store=replay_store, now=now,
+        max_age_seconds=max_age_seconds,
+    )
