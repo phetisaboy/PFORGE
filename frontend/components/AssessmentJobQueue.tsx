@@ -1,0 +1,200 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+type Workspace = { id: string; name: string; role: string };
+type Engagement = { id: string; name: string };
+type Job = {
+  id: string;
+  workspace_id: string;
+  engagement_id: string;
+  job_type: "document_review" | "sarif_import" | "report_generation";
+  status: string;
+  approval_status: string;
+  created_by: string;
+  created_at: string;
+  approval_decided_by?: string | null;
+};
+type JobEvent = {
+  id: string;
+  job_id: string;
+  event_type: string;
+  summary: string;
+  created_at: string;
+};
+const JOB_TYPES = [
+  { value: "document_review", label: "Document review", detail: "Queue a review of supplied assessment documents." },
+  { value: "sarif_import", label: "SARIF import", detail: "Queue ingestion of a supplied SARIF results file." },
+  { value: "report_generation", label: "Report generation", detail: "Queue preparation of a report from saved records." },
+] as const;
+
+export default function AssessmentJobQueue() {
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [workspaceId, setWorkspaceId] = useState("");
+  const [engagements, setEngagements] = useState<Engagement[]>([]);
+  const [engagementId, setEngagementId] = useState("");
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [events, setEvents] = useState<JobEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const selectedWorkspace = workspaces.find((item) => item.id === workspaceId);
+  const canApprove = selectedWorkspace?.role === "owner" || selectedWorkspace?.role === "admin";
+
+  const loadJobs = useCallback(async (id: string) => {
+    const response = await fetch(`/api/assessment-jobs?workspaceId=${encodeURIComponent(id)}`, { cache: "no-store" });
+    const result = await response.json() as { error?: string; jobs?: Job[]; events?: JobEvent[] };
+    if (!response.ok) throw new Error(result.error || "Assessment jobs could not be loaded.");
+    setJobs(Array.isArray(result.jobs) ? result.jobs : []);
+    setEvents(Array.isArray(result.events) ? result.events : []);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function initialize() {
+      try {
+        const response = await fetch("/api/workspaces", { cache: "no-store" });
+        const result = await response.json() as { error?: string; workspaces?: Workspace[] };
+        if (!response.ok) throw new Error(result.error || "Workspaces could not be loaded.");
+        const available = Array.isArray(result.workspaces) ? result.workspaces : [];
+        if (!available.length) throw new Error("No workspace is available for this account.");
+        const preferred = typeof window !== "undefined" ? localStorage.getItem("pforge-active-workspace-v1") : null;
+        const selected = available.find((item) => item.id === preferred) || available[0];
+        if (cancelled) return;
+        setWorkspaces(available);
+        setWorkspaceId(selected.id);
+      } catch (cause) {
+        if (!cancelled) setError(cause instanceof Error ? cause.message : "Workspace initialization failed.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void initialize();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    let cancelled = false;
+    async function refresh() {
+      try {
+        setError("");
+        const [engagementResponse, jobsResponse] = await Promise.all([
+          fetch(`/api/engagements?workspaceId=${encodeURIComponent(workspaceId)}`, { cache: "no-store" }),
+          fetch(`/api/assessment-jobs?workspaceId=${encodeURIComponent(workspaceId)}`, { cache: "no-store" }),
+        ]);
+        const engagementResult = await engagementResponse.json() as { error?: string; engagements?: { id: string; name: string }[] };
+        const jobsResult = await jobsResponse.json() as { error?: string; jobs?: Job[]; events?: JobEvent[] };
+        if (!engagementResponse.ok) throw new Error(engagementResult.error || "Engagements could not be loaded.");
+        if (!jobsResponse.ok) throw new Error(jobsResult.error || "Assessment jobs could not be loaded.");
+        if (cancelled) return;
+        const available = Array.isArray(engagementResult.engagements) ? engagementResult.engagements : [];
+        setEngagements(available);
+        setEngagementId((current) => available.some((item) => item.id === current) ? current : available[0]?.id || "");
+        setJobs(Array.isArray(jobsResult.jobs) ? jobsResult.jobs : []);
+        setEvents(Array.isArray(jobsResult.events) ? jobsResult.events : []);
+      } catch (cause) {
+        if (!cancelled) setError(cause instanceof Error ? cause.message : "Workspace data could not be loaded.");
+      }
+    }
+    void refresh();
+    return () => { cancelled = true; };
+  }, [workspaceId]);
+
+  async function submitJob(jobType: typeof JOB_TYPES[number]["value"]) {
+    if (!workspaceId || !engagementId) return;
+    setBusy(jobType); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/assessment-jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspaceId,
+          engagementId,
+          jobType,
+          inputMetadata: { requestedFrom: "pentests_workspace" },
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      });
+      const result = await response.json() as { error?: string; job?: Job };
+      if (!response.ok) throw new Error(result.error || "Job request could not be submitted.");
+      setNotice(`${jobType.replaceAll("_", " ")} submitted for approval. No assessment has started.`);
+      await loadJobs(workspaceId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Job request failed.");
+    } finally { setBusy(""); }
+  }
+
+  async function decide(jobId: string, decision: "approved" | "rejected") {
+    setBusy(jobId); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/assessment-jobs/approval", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId, workspaceId, decision }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Approval decision could not be recorded.");
+      setNotice(`Job ${decision}.`);
+      await loadJobs(workspaceId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Approval decision failed.");
+    } finally { setBusy(""); }
+  }
+
+  const eventByJob = new Map<string, JobEvent[]>();
+  for (const event of events) eventByJob.set(event.job_id, [...(eventByJob.get(event.job_id) || []), event]);
+
+  return (
+    <section className="space-y-4 rounded-2xl border border-white/10 bg-[#0b1729]/90 p-5">
+      <div>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-neutral-300">PFORGE / JOB CONTROL</p>
+        <h2 className="mt-1 text-lg font-semibold text-white">Assessment job queue</h2>
+        <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-400">Submit record-processing jobs and review their approval history. Approval only queues a job; no worker or live target activity is connected yet.</p>
+      </div>
+      {error && <p role="alert" className="rounded-lg border border-rose-400/20 bg-rose-500/5 p-3 text-xs text-rose-200">{error}</p>}
+      {notice && <p role="status" className="rounded-lg border border-emerald-400/20 bg-emerald-500/5 p-3 text-xs text-emerald-200">{notice}</p>}
+      {loading ? <p className="text-xs text-slate-500">Loading workspaces…</p> : workspaces.length > 0 ? (
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="text-[10px] text-slate-400">Workspace
+            <select value={workspaceId} onChange={(event) => setWorkspaceId(event.target.value)} className="mt-2 h-10 w-full rounded-lg border border-white/10 bg-[#080f20] px-3 text-xs text-white">
+              {workspaces.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.role}</option>)}
+            </select>
+          </label>
+          <label className="text-[10px] text-slate-400">Engagement
+            <select value={engagementId} onChange={(event) => setEngagementId(event.target.value)} disabled={!engagements.length} className="mt-2 h-10 w-full rounded-lg border border-white/10 bg-[#080f20] px-3 text-xs text-white">
+              {engagements.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+        </div>
+      ) : null}
+      <div className="grid gap-3 md:grid-cols-3">
+        {JOB_TYPES.map((item) => <div key={item.value} className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
+          <h3 className="text-xs font-semibold text-slate-200">{item.label}</h3>
+          <p className="mt-2 min-h-10 text-[10px] leading-5 text-slate-500">{item.detail}</p>
+          <button type="button" disabled={!engagementId || Boolean(busy)} onClick={() => void submitJob(item.value)} className="mt-3 rounded-lg bg-neutral-300 px-3 py-2 text-[10px] font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">{busy === item.value ? "Submitting…" : "Request job"}</button>
+        </div>)}
+      </div>
+      <div className="space-y-2">
+        <div className="flex items-center justify-between"><h3 className="text-xs font-semibold text-slate-200">Recent jobs</h3><span className="text-[10px] text-slate-600">{jobs.length} shown · newest first</span></div>
+        {jobs.length === 0 ? <p className="rounded-xl border border-dashed border-white/10 p-6 text-center text-xs text-slate-500">{engagements.length ? "No assessment jobs have been submitted in this workspace." : "Create an engagement before requesting a job."}</p> :
+          jobs.map((job) => <article key={job.id} className="rounded-xl border border-white/[0.08] p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><p className="text-xs font-semibold text-slate-200">{job.job_type.replaceAll("_", " ")}</p><p className="mt-1 text-[10px] text-slate-500">{engagements.find((item) => item.id === job.engagement_id)?.name || "Engagement"} · {new Date(job.created_at).toLocaleString()}</p></div>
+              <div className="flex gap-2 text-[9px]"><span className="rounded-full border border-white/10 px-2 py-1 text-slate-300">{job.status}</span><span className="rounded-full border border-amber-400/20 px-2 py-1 text-amber-200">{job.approval_status}</span></div>
+            </div>
+            {job.approval_status === "pending" && canApprove && <div className="mt-3 flex gap-2">
+              <button type="button" disabled={Boolean(busy)} onClick={() => void decide(job.id, "approved")} className="rounded-lg border border-emerald-400/20 px-3 py-2 text-[10px] text-emerald-200 disabled:opacity-40">Approve</button>
+              <button type="button" disabled={Boolean(busy)} onClick={() => void decide(job.id, "rejected")} className="rounded-lg border border-rose-400/20 px-3 py-2 text-[10px] text-rose-200 disabled:opacity-40">Reject</button>
+            </div>}
+            <div className="mt-3 border-t border-white/[0.06] pt-2">
+              {(eventByJob.get(job.id) || []).slice(0, 3).map((event) => <p key={event.id} className="mt-1 text-[9px] text-slate-500">{event.event_type.replaceAll("_", " ")} · {event.summary}</p>)}
+            </div>
+          </article>)
+        }
+      </div>
+      <p className="text-[9px] text-slate-600">Server-side workspace permissions and the database approval function remain authoritative. Submitters cannot approve their own requests.</p>
+    </section>
+  );
+}
