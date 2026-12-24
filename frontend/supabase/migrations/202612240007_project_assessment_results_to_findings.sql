@@ -26,6 +26,7 @@ declare
   item_confidence numeric;
   item_metadata jsonb;
   item_index integer := 0;
+  created_finding_id uuid;
 begin
   if (select auth.role()) is distinct from 'service_role' then
     raise exception 'Service role required for assessment job result callback.'
@@ -132,6 +133,24 @@ begin
         item_confidence, item_category, '',
         'ai_assisted', left(coalesce(item ->> 'remediation', ''), 12000),
         item_metadata
+      ) returning id into created_finding_id;
+
+      insert into public.engagement_evidence (
+        workspace_id, engagement_id, finding_id, created_by, evidence_type,
+        title, description, source_label, metadata
+      ) values (
+        source_job.workspace_id, source_job.engagement_id, created_finding_id,
+        source_job.created_by, 'note',
+        'PFORGE analysis evidence',
+        left(item_description, 12000),
+        'PFORGE approved assessment job',
+        jsonb_build_object(
+          'origin', 'pforge_assessment_job',
+          'job_id', target_job_id,
+          'result_index', item_index,
+          'validated', false,
+          'analysis_provenance', coalesce(item ->> 'provenance', 'pforge_job_result')
+        )
       );
     end loop;
   end if;
