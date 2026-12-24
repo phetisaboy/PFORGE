@@ -1,6 +1,5 @@
 import Link from "next/link";
 import AuthShell from "@/components/AuthShell";
-import { signInWithOAuth } from "@/app/auth/actions";
 
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
@@ -16,20 +15,20 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
       {error && (
         <p role="alert" className="pforge-auth-alert">
           {error === "oauth"
-            ? "That sign-up provider is unavailable or not configured yet. Please try again later."
+            ? "We could not start account creation. Please try again."
             : "We could not complete sign-up. Please try again."}
         </p>
       )}
 
       <div className="pforge-auth-social">
-        <form action={signInWithOAuth}>
+        <form action="/auth/login" method="get">
           <input type="hidden" name="provider" value="google" />
           <button type="submit" className="pforge-auth-provider">
             <span aria-hidden="true" className="pforge-auth-provider-icon">G</span>
             Continue with Google
           </button>
         </form>
-        <form action={signInWithOAuth}>
+        <form action="/auth/login" method="get">
           <input type="hidden" name="provider" value="github" />
           <button type="submit" className="pforge-auth-provider">
             <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="currentColor">
