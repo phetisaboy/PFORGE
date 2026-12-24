@@ -60,14 +60,14 @@ The separate `services/jobs/domain_analysis.py` module now provides bounded, off
 
 - `analyze_web`: reviews caller-supplied HTTP security-header reports and server/proxy configuration text.
 - `analyze_api`: reviews supplied OpenAPI JSON or schema text for declared security and transport configuration.
-- `analyze_network`: reviews supplied firewall-rule exports for broad allow declarations.
-- `analyze_cloud`: reviews supplied IAM policy JSON for wildcard action/resource declarations.
-- `analyze_source`: runs bounded source-pattern heuristics for selected risky coding patterns.
-- `analyze_dependency`: inventories supplied package manifests and flags loose version declarations; it does not query vulnerability databases or claim CVE coverage.
-- `analyze_container`: reviews supplied Dockerfile/configuration text for selected risky declarations.
-- `analyze_infrastructure`: reviews supplied infrastructure/Kubernetes text for selected risky declarations.
+- `analyze_network`: reviews supplied firewall-rule exports and service inventories for broad inbound access and selected legacy or management services.
+- `analyze_cloud`: reviews supplied IAM policy JSON for wildcard actions, resources, and principals.
+- `analyze_source`: runs bounded source-pattern heuristics for credential-like literals, dynamic evaluation, disabled TLS verification, shell execution flags, unsafe deserialization, weak hashes, and possible dynamic SQL.
+- `analyze_dependency`: inventories package manifests, npm lockfile package records, CycloneDX components, and SPDX package records, and flags missing or loose version declarations; it does not query vulnerability databases or claim CVE coverage.
+- `analyze_container`: reviews supplied Dockerfile/configuration text for root execution, missing USER declarations, privileged mode, mutable latest tags, and credential-like literals.
+- `analyze_infrastructure`: reviews supplied infrastructure/Kubernetes text for public exposure, privileged workloads, host networking, broad CIDRs, force-destroy settings, public-read declarations, and service-account token mounts.
 
-Call `analyze_domain(engine_id, {"content": ...})` or the domain-specific function directly. API and cloud analyzers expect JSON content; network accepts a JSON object containing a `rules` array. The web analyzer accepts `{"artifact":{"headers":{...},"content":"..."}}`. Inputs are capped at 256 KiB and results are capped at 200 findings. Every finding is marked heuristic and unvalidated.
+The authenticated Pentests job queue now exposes a domain selector and wraps the selected engine plus supplied artifact in the `domain_review` job contract. Call `analyze_domain(engine_id, {"content": ...})` or the domain-specific function directly. API and cloud analyzers expect JSON content; network accepts a JSON object containing a `rules` array. The web analyzer accepts `{"artifact":{"headers":{...},"content":"..."}}`. Inputs are capped at 256 KiB and results are capped at 200 findings. Every finding is marked heuristic and unvalidated.
 
 These are initial artifact-review modules, not complete SAST/SCA/CSPM/container scanners and not live assessment engines. They do not fetch URLs, connect to IPs or cloud accounts, install packages, pull images, execute source, or modify infrastructure. The eight-domain analyzer is now wired into the Python job module and the authenticated Next.js submission/dispatch contracts through the `domain_review` job type. A forward-only migration extends the database job-type allowlist. The migration must still be applied to the Supabase project, and the updated GitHub branch must pass CI before this integration can be considered verified end to end.
 
