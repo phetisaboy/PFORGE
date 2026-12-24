@@ -167,6 +167,15 @@ def domain_review(data: dict[str, Any]) -> dict[str, Any]:
         raise ModuleInputError(str(exc)) from exc
     result["module"] = "domain_review"
     result["engine_id"] = engine_id
+    original_count = result["finding_count"]
+    # Supabase result_metadata is capped at 64 KiB; keep headroom for JSONB
+    # overhead and callback envelope fields.
+    while len(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > 60 * 1024:
+        if not result["findings"]:
+            raise ModuleInputError("domain review result exceeds the storage limit")
+        result["findings"].pop()
+        result["findings_truncated"] = True
+    result["finding_count"] = original_count
     return result
 
 
