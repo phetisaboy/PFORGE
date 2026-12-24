@@ -17,10 +17,10 @@ Use one local SQLite database for the API and worker:
 
 Generate a local-only random HMAC key (64 hexadecimal characters or more) and configure the same value in both processes. Do not commit it:
 
-    $key = -join ((1..32 | ForEach-Object { '{0:x2}' -f (Get-Random -Maximum 256) }))
+    $key = py -c "import secrets; print(secrets.token_hex(32))"
     $env:PFORGE_SERVICE_HMAC_KEY = $key
     $env:PFORGE_SERVICE_HMAC_KEY_ID = "local-dev"
-    $env:PFORGE_SERVICE_HMAC_KEYS = "{\"local-dev\":\"$key\"}"
+    $env:PFORGE_SERVICE_HMAC_KEYS = '{"local-dev":"' + $key + '"}'
     $env:PFORGE_JOB_SERVICE_URL = "http://127.0.0.1:8010"
     $env:PFORGE_RESULT_CALLBACK_URL = "http://127.0.0.1:3000/api/internal/assessment-jobs/result"
 
