@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient, getVerifiedUser } from "@/lib/supabase/server";
 
 function siteUrl(path: string) {
-  const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const base = process.env.NEXT_PUBLIC_SITE_URL || "https://probeforge.vercel.app";
   return new URL(path, base).toString();
 }
 
@@ -31,14 +31,22 @@ export async function signInWithOAuth(formData: FormData) {
     redirect("/login?error=oauth");
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: providerValue,
-    options: { redirectTo: siteUrl("/auth/callback") },
-  });
+  let authorizationUrl: string | null = null;
 
-  if (error || !data.url) redirect("/login?error=oauth");
-  redirect(data.url);
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: providerValue,
+      options: { redirectTo: siteUrl("/auth/callback") },
+    });
+
+    if (!error && data.url) authorizationUrl = data.url;
+  } catch {
+    // Keep provider/configuration failures inside the login flow instead of returning a Next.js 500 page.
+  }
+
+  if (!authorizationUrl) redirect("/login?error=oauth");
+  redirect(authorizationUrl);
 }
 
 export async function signUp(formData: FormData) {
