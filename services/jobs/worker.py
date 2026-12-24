@@ -10,6 +10,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 from uuid import uuid4
+from typing import Any
 
 from .modules import ModuleInputError, execute_module
 from .service_auth import sign_request
