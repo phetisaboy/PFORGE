@@ -78,6 +78,20 @@ class ServiceAuthTests(unittest.TestCase):
                 with self.assertRaises(AuthenticationError):
                     sign_request(SECRET, **{**BASE, field: value})
 
+    def test_path_cannot_inject_canonical_fields(self):
+        for path in ("/jobs\\nattacker-field", "/jobs\\r\\nheader: value", "/jobs with-space"):
+            with self.subTest(path=path):
+                with self.assertRaises(AuthenticationError):
+                    sign_request(SECRET, **{**BASE, "path": path})
+
+    def test_boolean_timestamp_is_rejected(self):
+        with self.assertRaises(AuthenticationError):
+            sign_request(SECRET, **{**BASE, "timestamp": True})
+
+    def test_memory_replay_store_is_rejected(self):
+        with self.assertRaises(ValueError):
+            ReplayStore(":memory:")
+
     def test_replay_claim_survives_store_reopen(self):
         self.verify()
         reopened = ReplayStore(Path(self.temp_dir.name) / "replay.sqlite3")
