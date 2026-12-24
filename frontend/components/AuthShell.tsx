@@ -28,7 +28,7 @@ export default function AuthShell({
             </p>
           </div>
           <footer className="pforge-auth-footer">
-            <span>© {new Date().getFullYear()} PFORGE</span>
+            <span>© 2026 PFORGE</span>
             <span>Built for security teams and builders</span>
           </footer>
         </section>
