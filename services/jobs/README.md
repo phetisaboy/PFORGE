@@ -50,6 +50,23 @@ The Pentests job queue accepts a JSON object (maximum 64 KiB):
 - `report_generation`: `{"title":"Assessment","findings":[]}`. Generates Markdown from supplied records and explicitly records that findings have not been independently validated.
 - `domain_review`: `{"engine_id":"web","artifact":{"headers":{}}}`. Dispatches to one of the eight bounded offline analyzers (`web`, `api`, `network`, `cloud`, `source`, `dependency`, `container`, `infrastructure`). Supply the artifact shape documented in `domain_analysis.py`; all findings remain heuristic and unvalidated.
 
+### Eight-domain artifact payload examples
+
+All examples are supplied as the `artifact` value inside a `domain_review` job. They are parsed offline.
+
+```json
+{"engine_id":"web","artifact":{"headers":{"strict-transport-security":"max-age=31536000","content-security-policy":"default-src 'self'"},"content":""}}
+{"engine_id":"api","artifact":{"format":"openapi_json","content":"{\"openapi\":\"3.1.0\",\"paths\":{}}"}}
+{"engine_id":"network","artifact":{"content":{"rules":[{"source":"0.0.0.0/0","action":"allow","direction":"inbound"}],"services":[{"name":"ssh","port":22,"public":true}]}}}
+{"engine_id":"cloud","artifact":{"content":{"Statement":[{"Effect":"Allow","Action":"*","Resource":"*","Principal":"*"}]}}}
+{"engine_id":"source","artifact":{"content":"requests.get(url, verify=False)\npickle.loads(payload)"}}
+{"engine_id":"dependency","artifact":{"format":"package_json","content":{"dependencies":{"example-package":"^1.2.0"}}}}
+{"engine_id":"container","artifact":{"content":"FROM alpine:latest\nUSER root"}}
+{"engine_id":"infrastructure","artifact":{"content":"publicly_accessible = true\nforce_destroy = true"}}
+```
+
+The API and worker enforce a 64 KiB job-input limit. The analyzers enforce their own 256 KiB artifact limit and cap returned findings. These examples demonstrate parser inputs, not complete coverage of each ecosystem's security rules.
+
 ## Target registry and authorization scope foundation
 
 The new `services/jobs/target_scope.py` module adds local-only primitives for registering web/API origins, individual network IPs, cloud resource identifiers, and repository identifiers. It canonicalizes identifiers, binds authorization records to one workspace, engagement, and asset, requires a distinct approver, checks the recorded validity window, and enforces exact-host or explicitly approved subdomain scope and ports. It performs no DNS resolution or target contact. Its approval record is an auditable user/workspace assertion, not independent proof of ownership or legal permission. These primitives are not yet persisted in Supabase or connected to job dispatch; that integration is a separate next step.
