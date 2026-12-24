@@ -82,6 +82,115 @@ class JobStore:
                  initial_state.value, json.dumps({"message": "Awaiting authorized approval"}), now))
         return self.get_job(job_id)
 
+    def create_dispatched_job(
+        self, *, job_id: str, workspace_id: str, engagement_id: str,
+        job_type: str, input_data: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Persist a job only after an upstream trusted approval handoff."""
+        now = utc_now()
+        with self._connect() as connection:
+            existing = connection.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+            if existing is not None:
+                current = self._job_dict(existing)
+                if (
+                    current["workspace_id"] != workspace_id
+                    or current["engagement_id"] != engagement_id
+                    or current["job_type"] != job_type
+                    or current["input"] != input_data
+                ):
+                    raise ValueError("A dispatched job ID cannot be reused with different input")
+                return current
+            connection.execute(
+                """INSERT INTO jobs
+                   (id, workspace_id, engagement_id, job_type, state, input_json,
+                    created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (job_id, workspace_id, engagement_id, job_type, State.QUEUED.value,
+                 json.dumps(input_data, ensure_ascii=False, separators=(",", ":")), now, now),
+            )
+            connection.execute(
+                """INSERT INTO job_events
+                   (id, job_id, event_type, from_state, to_state, details_json, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (str(uuid4()), job_id, "approved_job_dispatched", State.AWAITING_APPROVAL.value,
+                 State.QUEUED.value, json.dumps({"message": "Trusted upstream approval handoff"}), now),
+            )
+        return self.get_job(job_id)
+
+    def approve_job_for_test_only(self, job_id: str) -> dict[str, Any]:
+        """Test helper; production approval is owned by Supabase, never this store."""
+        now = utc_now()
+        with self._connect() as connection:
+            row = connection.execute("SELECT state FROM jobs WHERE id = ?", (job_id,)).fetchone()
+            if row is None:
+                raise JobNotFoundError(job_id)
+            current = State(row["state"])
+            next_state = transition(current, State.QUEUED)
+            connection.execute("UPDATE jobs SET state = ?, updated_at = ? WHERE id = ?",
+                               (next_state.value, now, job_id))
+            connection.execute(
+                """INSERT INTO job_events
+                   (id, job_id, event_type, from_state, to_state, details_json, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (str(uuid4()), job_id, "test_approval", current.value, next_state.value,
+                 json.dumps({"test_only": True}), now),
+            )
+        return self.get_job(job_id)
+
+    def claim_next_job(self) -> dict[str, Any] | None:
+        """Atomically claim one queued job so concurrent workers cannot both run it."""
+        now = utc_now()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT * FROM jobs WHERE state = ? ORDER BY created_at, id LIMIT 1",
+                (State.QUEUED.value,),
+            ).fetchone()
+            if row is None:
+                return None
+            job_id = row["id"]
+            transition(State.QUEUED, State.RUNNING)
+            connection.execute(
+                "UPDATE jobs SET state = ?, updated_at = ? WHERE id = ? AND state = ?",
+                (State.RUNNING.value, now, job_id, State.QUEUED.value),
+            )
+            connection.execute(
+                """INSERT INTO job_events
+                   (id, job_id, event_type, from_state, to_state, details_json, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (str(uuid4()), job_id, "worker_claimed", State.QUEUED.value,
+                 State.RUNNING.value, json.dumps({"worker": "offline"}), now),
+            )
+            updated = connection.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        return self._job_dict(updated)
+
+    def finish_job(
+        self, job_id: str, *, result: dict[str, Any] | None = None,
+        error_code: str | None = None,
+    ) -> dict[str, Any]:
+        if (result is None) == (error_code is None):
+            raise ValueError("Provide exactly one of result or error_code")
+        now = utc_now()
+        target = State.SUCCEEDED if error_code is None else State.FAILED
+        with self._connect() as connection:
+            row = connection.execute("SELECT state FROM jobs WHERE id = ?", (job_id,)).fetchone()
+            if row is None:
+                raise JobNotFoundError(job_id)
+            current = State(row["state"])
+            transition(current, target)
+            connection.execute(
+                "UPDATE jobs SET state = ?, result_json = ?, error_code = ?, updated_at = ? WHERE id = ?",
+                (target.value, json.dumps(result, ensure_ascii=False) if result is not None else None,
+                 error_code, now, job_id),
+            )
+            connection.execute(
+                """INSERT INTO job_events
+                   (id, job_id, event_type, from_state, to_state, details_json, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (str(uuid4()), job_id, "worker_completed", current.value, target.value,
+                 json.dumps({"error_code": error_code} if error_code else {"result_recorded": True}), now),
+            )
+        return self.get_job(job_id)
+
     def get_job(self, job_id: str) -> dict[str, Any]:
         with self._connect() as connection:
             row = connection.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
