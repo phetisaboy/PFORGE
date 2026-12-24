@@ -36,20 +36,20 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=confirmation-failed", request.url));
   }
 
-  const response = NextResponse.redirect(new URL(next, request.url));
-  const supabase = createServerClient(supabaseUrl, supabaseKey, {
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options as Parameters<typeof response.cookies.set>[2]);
-        });
-      },
-    },
-  });
-
   try {
+    const response = NextResponse.redirect(new URL(next, request.url));
+    const supabase = createServerClient(supabaseUrl, supabaseKey, {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          cookiesToSet.forEach(({ name, value, options }) => {
+            response.cookies.set(name, value, options as Parameters<typeof response.cookies.set>[2]);
+          });
+        },
+      },
+    });
+
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) {
       console.error("[auth] OAuth callback code exchange failed.", {
@@ -63,6 +63,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error("[auth] OAuth callback failed.", {
       error: error instanceof Error ? error.message : "Unknown callback error.",
+      stack: error instanceof Error ? error.stack : undefined,
     });
     return NextResponse.redirect(new URL("/login?error=confirmation-failed", request.url));
   }

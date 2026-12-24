@@ -21,23 +21,23 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=oauth", request.url));
   }
 
-  const pendingCookies: Array<{
-    name: string;
-    value: string;
-    options?: unknown;
-  }> = [];
-
-  const supabase = createServerClient(supabaseUrl, supabaseKey, {
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        pendingCookies.push(...cookiesToSet);
-      },
-    },
-  });
-
   try {
+    const pendingCookies: Array<{
+      name: string;
+      value: string;
+      options?: unknown;
+    }> = [];
+
+    const supabase = createServerClient(supabaseUrl, supabaseKey, {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          pendingCookies.push(...cookiesToSet);
+        },
+      },
+    });
+
     const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
     const callbackBase = configuredSiteUrl || request.nextUrl.origin;
     const redirectTo = new URL("/auth/callback", callbackBase).toString();
@@ -66,6 +66,7 @@ export async function GET(request: NextRequest) {
     console.error("[auth] OAuth route failed.", {
       provider,
       error: error instanceof Error ? error.message : "Unknown OAuth error.",
+      stack: error instanceof Error ? error.stack : undefined,
     });
     return NextResponse.redirect(new URL("/login?error=oauth", request.url));
   }
