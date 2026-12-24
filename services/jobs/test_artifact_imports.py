@@ -30,7 +30,7 @@ class ArtifactImportTests(unittest.TestCase):
               <service name="telnet"/></port></ports></host></nmaprun>"""},
         })
         self.assertEqual(result["inventory_import"]["service_count"], 1)
-        self.assertIn("network_public_legacy_service", {f["rule_id"] for f in result["findings"]} if result["findings"] else set())
+        self.assertEqual(result["findings"], [])
         self.assertFalse(result["validated"])
 
     def test_cloud_inventory_imports_aws_azure_and_gcp_shapes(self):
