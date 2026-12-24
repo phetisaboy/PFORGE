@@ -51,6 +51,16 @@ class JobStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_job_events_job_created
                     ON job_events(job_id, created_at);
+                CREATE TRIGGER IF NOT EXISTS job_events_no_update
+                    BEFORE UPDATE ON job_events
+                    BEGIN
+                        SELECT RAISE(ABORT, 'job event history is append-only');
+                    END;
+                CREATE TRIGGER IF NOT EXISTS job_events_no_delete
+                    BEFORE DELETE ON job_events
+                    BEGIN
+                        SELECT RAISE(ABORT, 'job event history is append-only');
+                    END;
             """)
 
     def create_job(self, *, workspace_id: str, engagement_id: str,
