@@ -22,7 +22,7 @@ class JobCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     workspace_id: UUID
     engagement_id: UUID
-    job_type: Literal["document_review", "sarif_import", "report_generation"]
+    job_type: Literal["document_review", "sarif_import", "report_generation", "domain_review"]
     input: dict[str, Any] = Field(default_factory=dict)
 
 class DispatchEnvelope(BaseModel):
