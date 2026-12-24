@@ -1,6 +1,6 @@
 # PFORGE Offline Assessment Job Service
 
-This local-development service accepts signed handoffs for Supabase-approved jobs and runs bounded offline processing over user-supplied artifacts. It supports source-pattern review, SARIF normalization, and report generation. It does not scan targets, make outbound network requests, execute submitted code, or invoke shell commands.
+This local-development service accepts signed handoffs for Supabase-approved jobs and runs bounded offline processing over user-supplied artifacts. It supports source-pattern review, SARIF normalization, and report generation. It does not scan targets, make external network requests, execute submitted code, or invoke shell commands; its only network calls are the fixed loopback handoff and result callback.
 
 ## Local setup
 
@@ -56,6 +56,7 @@ The Pentests job queue accepts a JSON object (maximum 64 KiB):
 3. The Next.js dispatch route re-reads the job through the user's session-bound Supabase client and verifies that the database says `approval_status=approved` and `status=queued`.
 4. Next.js signs the exact JSON envelope with HMAC-SHA-256. The Python API verifies the signature, freshness, key ID, and one-time request ID before accepting it.
 5. The Python worker processes only the three allowlisted offline modules and records the result in its local SQLite store.
+6. The worker signs the terminal result and posts it to the fixed local Next.js callback. Next.js verifies the HMAC and calls the service-role-only Supabase RPC, which enforces approved-job state and one-time request IDs.
 
 The HMAC key must remain server-side. The browser never receives it. Replay tracking is SQLite-backed for local development only. The Python API rejects non-loopback clients and recognizable production runtimes. This is a local integration, not a production deployment.
 
