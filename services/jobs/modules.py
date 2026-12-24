@@ -8,6 +8,8 @@ import json
 import re
 from typing import Any
 
+from .domain_analysis import AnalysisInputError, analyze_domain
+
 MAX_ARTIFACT_CHARS = 64 * 1024
 MAX_FINDINGS = 500
 SECRET_PATTERNS = (
@@ -153,6 +155,21 @@ def report_generation(data: dict[str, Any]) -> dict[str, Any]:
     return {"module": "report_generation", "finding_count": len(rows), "markdown": "\n".join(lines)}
 
 
+def domain_review(data: dict[str, Any]) -> dict[str, Any]:
+    """Run one bounded offline analyzer against a caller-supplied artifact."""
+    engine_id = data.get("engine_id")
+    artifact = data.get("artifact")
+    if not isinstance(engine_id, str) or not isinstance(artifact, dict):
+        raise ModuleInputError("domain_review requires engine_id and an artifact object")
+    try:
+        result = analyze_domain(engine_id, artifact)
+    except AnalysisInputError as exc:
+        raise ModuleInputError(str(exc)) from exc
+    result["module"] = "domain_review"
+    result["engine_id"] = engine_id
+    return result
+
+
 def execute_module(job_type: str, input_data: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(input_data, dict):
         raise ModuleInputError("job input must be an object")
@@ -160,6 +177,7 @@ def execute_module(job_type: str, input_data: dict[str, Any]) -> dict[str, Any]:
         "document_review": document_review,
         "sarif_import": sarif_import,
         "report_generation": report_generation,
+        "domain_review": domain_review,
     }
     module = modules.get(job_type)
     if module is None:
