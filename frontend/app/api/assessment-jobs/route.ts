@@ -22,6 +22,14 @@ async function readJson(request: NextRequest) {
   }
 }
 
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (isPlainRecord(value)) {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
 function validJobType(value: unknown): value is typeof JOB_TYPES[number] {
   return typeof value === "string" && JOB_TYPES.includes(value as typeof JOB_TYPES[number]);
 }
@@ -116,12 +124,18 @@ export async function POST(request: NextRequest) {
     if (error.code === "23505" && idempotencyKey) {
       const { data: existing, error: lookupError } = await supabase
         .from("assessment_jobs")
-        .select("id, workspace_id, engagement_id, created_by, job_type, status, approval_status, created_at, updated_at")
+        .select("id, workspace_id, engagement_id, created_by, job_type, status, approval_status, input_metadata, created_at, updated_at")
         .eq("workspace_id", workspaceId)
         .eq("idempotency_key", idempotencyKey)
         .maybeSingle();
       if (!lookupError && existing) {
-        return NextResponse.json({ job: existing, alreadySubmitted: true }, { headers: PRIVATE_HEADERS });
+        const sameRequest =
+          existing.engagement_id === engagementId &&
+          existing.job_type === jobType &&
+          stableJson(existing.input_metadata) === stableJson(inputMetadata);
+        if (!sameRequest) return fail("This idempotencyKey was already used for a different job request.", 409);
+        const { input_metadata: _inputMetadata, ...publicJob } = existing;
+        return NextResponse.json({ job: publicJob, alreadySubmitted: true }, { headers: PRIVATE_HEADERS });
       }
     }
     if (error.code === "42501") return fail("You do not have permission to submit jobs in this workspace.", 403);
