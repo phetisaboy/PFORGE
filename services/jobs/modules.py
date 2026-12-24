@@ -10,7 +10,7 @@ from typing import Any
 
 from .domain_analysis import AnalysisInputError, analyze_domain
 from .advanced_analysis import AdvancedAnalysisError, analyze_python_source, match_osv_advisories
-from .artifact_imports import ArtifactImportError, import_cloud_inventory, import_nmap_xml
+from .artifact_imports import ArtifactImportError, import_cloud_inventory, import_nmap_xml, review_certificate_metadata
 
 MAX_ARTIFACT_CHARS = 64 * 1024
 MAX_FINDINGS = 500
@@ -171,7 +171,13 @@ def domain_review(data: dict[str, Any]) -> dict[str, Any]:
         raise ModuleInputError("domain_review requires engine_id and an artifact object")
     try:
         artifact_format = artifact.get("format")
-        if engine_id == "network" and artifact_format == "nmap_xml":
+        if engine_id == "web" and isinstance(artifact.get("certificate_metadata"), dict):
+            result = analyze_domain("web", artifact)
+            certificate = review_certificate_metadata(artifact["certificate_metadata"])
+            result["findings"].extend(certificate["findings"])
+            result["finding_count"] += certificate["finding_count"]
+            result["limitations"].extend(certificate["limitations"])
+        elif engine_id == "network" and artifact_format == "nmap_xml":
             imported = import_nmap_xml(artifact.get("content", ""))
             result = analyze_domain("network", {"content": {"rules": [], "services": imported["services"]}})
             result["inventory_import"] = {
