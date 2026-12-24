@@ -81,12 +81,21 @@ def analyze_web(data: dict[str, Any]) -> dict[str, Any]:
             ("content-security-policy", "web_missing_csp", "review", "Content Security Policy is absent from the supplied header set."),
             ("x-content-type-options", "web_missing_nosniff", "low", "X-Content-Type-Options is absent from the supplied header set."),
             ("referrer-policy", "web_missing_referrer_policy", "low", "Referrer-Policy is absent from the supplied header set."),
+            ("x-frame-options", "web_missing_frame_options", "low", "X-Frame-Options is absent; review framing protections alongside CSP frame-ancestors."),
         )
         for name, rule, severity, message in checks:
             if name not in normalized:
                 findings.append(_finding(rule, severity, message))
         if "strict-transport-security" in normalized and "max-age=0" in normalized["strict-transport-security"].lower():
             findings.append(_finding("web_hsts_disabled", "review", "The supplied HSTS value sets max-age to zero."))
+        csp = normalized.get("content-security-policy", "").lower()
+        if csp and ("'unsafe-inline'" in csp or "'unsafe-eval'" in csp or "*" in csp):
+            findings.append(_finding("web_csp_weak_directive", "review", "The supplied CSP contains a broad wildcard or unsafe script directive; review its effective policy."))
+        cookie = normalized.get("set-cookie", "").lower()
+        if cookie and "secure" not in cookie:
+            findings.append(_finding("web_cookie_missing_secure", "review", "A supplied Set-Cookie value does not show the Secure attribute."))
+        if cookie and "httponly" not in cookie:
+            findings.append(_finding("web_cookie_missing_httponly", "review", "A supplied Set-Cookie value does not show the HttpOnly attribute."))
     for pattern, rule, message in (
         (r"(?i)ssl_protocols\s+[^;]*\bTLSv1(?:\.0)?\b", "web_legacy_tls_config", "Configuration text appears to enable a legacy TLS protocol."),
         (r"(?i)server_tokens\s+on\s*;", "web_server_version_disclosure", "Configuration text appears to enable server version tokens."),
@@ -169,6 +178,9 @@ def analyze_cloud(data: dict[str, Any]) -> dict[str, Any]:
             findings.append(_finding("cloud_wildcard_action_allow", "high", "A supplied IAM statement allows wildcard actions.", f"statement index {index}"))
         if effect == "allow" and isinstance(resources, list) and "*" in resources:
             findings.append(_finding("cloud_wildcard_resource_allow", "review", "A supplied IAM statement applies to wildcard resources.", f"statement index {index}"))
+        principal = statement.get("Principal", statement.get("principal"))
+        if effect == "allow" and (principal == "*" or principal == {"AWS": "*"} or principal == {"Federated": "*"}):
+            findings.append(_finding("cloud_wildcard_principal", "high", "A supplied IAM statement grants access to a wildcard principal.", f"statement index {index}"))
     return _result("cloud", findings)
 
 
@@ -180,6 +192,9 @@ def analyze_source(data: dict[str, Any]) -> dict[str, Any]:
         (r"\beval\s*\(", "source_dynamic_eval", "review", "Dynamic evaluation is present and needs context review."),
         (r"(?i)verify\s*=\s*False|CERT_NONE", "source_tls_verification_disabled", "review", "A TLS verification disabling pattern is present."),
         (r"(?i)\bshell\s*=\s*True", "source_shell_execution_flag", "review", "A subprocess shell execution flag is present."),
+        (r"(?i)\bpickle\.(load|loads)\s*\(", "source_unsafe_deserialization", "review", "Python pickle deserialization appears; verify the input is trusted."),
+        (r"(?i)\b(md5|sha1)\s*\(", "source_weak_hash_function", "low", "A legacy hash function appears; verify it is not used for security-sensitive integrity or password storage."),
+        (r"(?i)\bexecute\s*\(\s*f['\"]|\bexecute\s*\(\s*['\"].*%s", "source_possible_sql_concatenation", "review", "A SQL execution call may contain dynamically assembled query text."),
     )
     findings = []
     for pattern, rule, severity, message in patterns:
@@ -233,6 +248,10 @@ def analyze_container(data: dict[str, Any]) -> dict[str, Any]:
         findings.append(_finding("container_add_instruction", "low", "ADD is present; review whether COPY would be more predictable."))
     if re.search(r"(?i)(?:^|\s)--privileged\b", content) or re.search(r'"Privileged"\s*:\s*true', content):
         findings.append(_finding("container_privileged_mode", "high", "The supplied configuration declares privileged container mode."))
+    if re.search(r"(?im)^\s*FROM\s+[^\s]+:latest\b", content):
+        findings.append(_finding("container_mutable_latest_tag", "review", "The supplied image reference uses the mutable latest tag."))
+    if re.search(r"(?i)(?:password|token|api[_-]?key)\s*=\s*['\"][^'\"]+['\"]", content):
+        findings.append(_finding("container_possible_embedded_secret", "high", "A credential-like literal appears in the supplied container configuration."))
     return _result("container", findings)
 
 
@@ -245,6 +264,9 @@ def analyze_infrastructure(data: dict[str, Any]) -> dict[str, Any]:
         (r"(?im)\bprivileged\s*:\s*true\b", "iac_privileged_workload", "high", "A workload is declared privileged."),
         (r"(?im)\bhostNetwork\s*:\s*true\b", "iac_host_network_enabled", "review", "A workload is declared to use the host network."),
         (r"(?im)\b0\.0\.0\.0/0\b", "iac_any_ipv4_cidr", "review", "A broad IPv4 CIDR appears in the supplied configuration."),
+        (r"(?im)\bforce_destroy\s*=\s*true\b", "iac_force_destroy_enabled", "review", "A resource is configured for force destruction."),
+        (r"(?im)\bpublic_read_access\s*:\s*true\b", "iac_public_read_access", "high", "A resource declares public read access."),
+        (r"(?im)\bautomountServiceAccountToken\s*:\s*true\b", "k8s_service_account_token_mount", "low", "A Kubernetes pod explicitly mounts its service-account token."),
     )
     for pattern, rule, severity, message in checks:
         if re.search(pattern, content):
