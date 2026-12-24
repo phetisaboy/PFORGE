@@ -39,6 +39,34 @@ class OfflineModuleTests(unittest.TestCase):
         self.assertIn("# Fixture", result["markdown"])
         self.assertIn("not independently validated", result["markdown"])
 
+    def test_domain_review_dispatches_to_all_eight_offline_analyzers(self):
+        fixtures = {
+            "web": {"artifact": {"headers": {}}},
+            "api": {"content": '{"openapi":"3.1.0","paths":{}}', "format": "openapi_json"},
+            "network": {"content": {"rules": []}},
+            "cloud": {"content": {"Statement": []}},
+            "source": {"content": "print('safe fixture')"},
+            "dependency": {"content": {"dependencies": {"demo": "1.2.3"}}, "format": "package_json"},
+            "container": {"content": "FROM scratch"},
+            "infrastructure": {"content": "resource = {}"},
+        }
+        for engine_id, artifact in fixtures.items():
+            with self.subTest(engine_id=engine_id):
+                result = execute_module("domain_review", {
+                    "engine_id": engine_id,
+                    "artifact": artifact,
+                })
+                self.assertEqual(result["engine"], engine_id)
+                self.assertEqual(result["analysis_mode"], "offline_artifact_review")
+                self.assertFalse(result["validated"])
+                self.assertTrue(all(item["validated"] is False for item in result["findings"]))
+
+    def test_domain_review_rejects_unknown_engine_and_bad_artifact(self):
+        with self.assertRaises(ModuleInputError):
+            execute_module("domain_review", {"engine_id": "unknown", "artifact": {}})
+        with self.assertRaises(ModuleInputError):
+            execute_module("domain_review", {"engine_id": "source", "artifact": {"content": 7}})
+
     def test_unknown_module_is_rejected(self):
         with self.assertRaises(ModuleInputError):
             execute_module("network_scan", {})
