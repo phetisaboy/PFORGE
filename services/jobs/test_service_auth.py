@@ -88,6 +88,20 @@ class ServiceAuthTests(unittest.TestCase):
         with self.assertRaises(AuthenticationError):
             sign_request(SECRET, **{**BASE, "timestamp": True})
 
+    def test_verify_rejects_non_integer_timestamp_without_type_error(self):
+        with self.assertRaises(AuthenticationError):
+            verify_request(
+                SECRET, **{**BASE, "timestamp": "not-an-integer"},
+                signature=self.signature, replay_store=self.store,
+                now=BASE["timestamp"],
+            )
+
+    def test_content_type_rejects_control_characters(self):
+        for content_type in ("application/json\\t", "application/json\\x00"):
+            with self.subTest(content_type=content_type):
+                with self.assertRaises(AuthenticationError):
+                    sign_request(SECRET, **{**BASE, "content_type": content_type})
+
     def test_memory_replay_store_is_rejected(self):
         with self.assertRaises(ValueError):
             ReplayStore(":memory:")
