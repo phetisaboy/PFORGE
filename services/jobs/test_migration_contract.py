@@ -67,5 +67,28 @@ class AssessmentJobMigrationContractTests(unittest.TestCase):
         self.assertIn("references public.assessment_jobs(id, workspace_id)", self.foundation)
 
 
+    def test_workspace_rls_policies_are_enabled_and_role_scoped(self):
+        self.assertIn("alter table public.assessment_jobs enable row level security", self.foundation)
+        self.assertIn("alter table public.assessment_job_events enable row level security", self.foundation)
+        self.assertIn("public.is_workspace_member(workspace_id)", self.foundation)
+        self.assertIn("public.has_workspace_role(workspace_id, array['owner', 'admin', 'member'])", self.foundation)
+
+    def test_approval_locks_job_and_requires_pending_state(self):
+        for sql in (self.approval, self.self_approval):
+            self.assertIn("for update", sql)
+            self.assertIn("current_job.status <> 'awaiting_approval'", sql)
+            self.assertIn("current_job.approval_status <> 'pending'", sql)
+
+    def test_approval_decision_function_is_not_publicly_executable(self):
+        self.assertIn("revoke all privileges on function public.decide_assessment_job_approval", self.self_approval)
+        self.assertIn("from public, anon", self.self_approval)
+        self.assertIn("to authenticated", self.self_approval)
+
+    def test_event_logger_only_records_actual_result_changes(self):
+        self.assertIn("old.result_metadata is distinct from new.result_metadata", self.accuracy)
+        self.assertIn("old.error_code is distinct from new.error_code", self.accuracy)
+        self.assertIn("-- updated_at or other non-event fields changed;", self.accuracy)
+
+
 if __name__ == "__main__":
     unittest.main()
