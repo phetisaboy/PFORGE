@@ -6,7 +6,7 @@ class OfflineModuleTests(unittest.TestCase):
     def test_document_review_flags_heuristic_without_claiming_validation(self):
         result = execute_module("document_review", {
             "language": "python",
-            "source_text": 'api_key = "example-secret-value"\\neval(user_input)',
+            "source_text": 'api_key = "example-secret-value"\neval(user_input)',
         })
         self.assertGreaterEqual(result["finding_count"], 2)
         self.assertTrue(all(item["validated"] is False for item in result["findings"]))
