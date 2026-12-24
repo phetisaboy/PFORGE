@@ -59,6 +59,12 @@ class TargetScopeTests(unittest.TestCase):
         self.assertFalse(target_is_in_scope(self.asset, "https://evil-example.com", self.approval))
         self.assertFalse(target_is_in_scope(self.asset, "https://other.com", self.approval))
 
+    def test_subdomain_must_use_approved_port(self):
+        self.assertFalse(target_is_in_scope(self.asset, "https://app.example.com:8443", self.approval))
+
+    def test_timezone_offsets_are_compared_as_instants(self):
+        validate_authorization(self.approval, self.asset, now_iso="2026-12-24T01:00:00+01:00")
+
     def test_scope_does_not_accept_unapproved_status(self):
         revoked = AuthorizationRecord(**{
             **self.approval.__dict__, "status": "revoked"
