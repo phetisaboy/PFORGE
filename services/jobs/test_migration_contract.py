@@ -21,6 +21,7 @@ class AssessmentJobMigrationContractTests(unittest.TestCase):
         cls.approval = migration("202612240002_assessment_job_approval.sql")
         cls.self_approval = migration("202612240003_prevent_assessment_job_self_approval.sql")
         cls.accuracy = migration("202612240004_assessment_job_event_accuracy.sql")
+        cls.result_callback = migration("202612240005_assessment_job_result_callback.sql")
 
     def test_job_types_are_allowlisted(self):
         for allowed in ("document_review", "sarif_import", "report_generation"):
@@ -66,6 +67,16 @@ class AssessmentJobMigrationContractTests(unittest.TestCase):
         self.assertIn("foreign key (job_id, workspace_id)", self.foundation)
         self.assertIn("references public.assessment_jobs(id, workspace_id)", self.foundation)
 
+
+    def test_result_callback_is_service_role_only_and_replay_protected(self):
+        self.assertIn("auth.role()", self.result_callback)
+        self.assertIn("is distinct from 'service_role'", self.result_callback)
+        self.assertIn("grant execute on function public.record_assessment_job_result", self.result_callback)
+        self.assertIn("to service_role", self.result_callback)
+        self.assertIn("primary key (key_id, request_id)", self.result_callback)
+        self.assertIn("status in ('queued', 'running')", self.result_callback)
+        self.assertIn("approval_status = 'approved'", self.result_callback)
+        self.assertIn("from public, anon, authenticated", self.result_callback)
 
     def test_workspace_rls_policies_are_enabled_and_role_scoped(self):
         self.assertIn("alter table public.assessment_jobs enable row level security", self.foundation)
