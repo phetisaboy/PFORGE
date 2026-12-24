@@ -77,7 +77,9 @@ function parseSpdx(data: Record<string, unknown>): ComponentRecord[] {
 }
 
 function csvCell(value: string): string {
-  return '"' + value.replace(/"/g, '""') + '"';
+  // Prevent spreadsheet formula execution when imported SBOM fields are exported.
+  const safe = /^[\s]*[=+\-@]/.test(value) ? "'" + value : value;
+  return '"' + safe.replace(/"/g, '""') + '"';
 }
 
 export default function SupplyChainWorkspace() {
