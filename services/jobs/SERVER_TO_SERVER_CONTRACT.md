@@ -1,71 +1,91 @@
 # PFORGE Python Service: Server-to-Server Integration Contract
 
-Status: design-only. This document defines the minimum trust boundary for a future integration. It does not add an authenticated endpoint, credential, worker, or production deployment.
+Status: implemented local-development handoff. This document describes the
+current HMAC boundary and its limits; it is not a production deployment claim.
 
 ## Current implementation
 
-The Python FastAPI application is an unauthenticated, loopback-only SQLite development adapter. It accepts caller-provided workspace and engagement identifiers, stores only the three allowlisted non-executing job types, and leaves every new job awaiting approval. It is not connected to Supabase and must not be used as the production service.
+The Next.js application and Supabase database remain authoritative for user
+identity, workspace membership, engagement ownership, job creation and approval.
+The browser never receives the service HMAC credential.
 
-The Next.js routes and Supabase database remain the authority for user identity, workspace membership, engagement ownership, job creation, and approval.
+After an owner/admin other than the submitter approves a job, the Next.js
+`/api/assessment-jobs/dispatch` route re-reads the job through the verified
+user's session-bound Supabase client. It accepts only an approved, queued job
+with an allowlisted type and sends a signed request to a loopback-only Python
+FastAPI service.
 
-## First integration shape
+The Python service verifies HMAC-SHA-256, key ID, timestamp, request ID,
+content type, method, path and exact body digest. It uses a local SQLite replay
+store and job store. A local worker processes only bounded offline artifacts.
+It does not contact assessment targets, execute submitted source code, or invoke
+shell commands.
 
-Use a one-way, server-to-server handoff after Next.js has created and authorized a job:
+When configured, the worker sends a signed callback to the fixed local Next.js
+`/api/internal/assessment-jobs/result` route. The route verifies the HMAC and
+calls the service-role-only `record_assessment_job_result` RPC. The final
+projection migration creates at most 200 finding/evidence pairs in the same
+transaction as the terminal job result. Projected findings are
+`ai_assisted` / `needs_review` and explicitly unvalidated.
 
-1. The browser authenticates to Next.js using the existing Supabase session.
-2. Next.js verifies the session and the user's workspace role, then creates the job through the session-bound Supabase client.
-3. An owner/admin approval is recorded through the database approval function. The submitter cannot approve their own request.
-4. A separately reviewed server-side dispatcher may send the approved job identifier to the Python service. The browser never calls this interface and never receives its credential.
-5. The Python service retrieves the authoritative job record through a narrowly scoped server-side interface. It must not trust workspace IDs, engagement IDs, actor IDs, job types, or approval states copied from the handoff body.
-6. Results, if later supported, are submitted against the same immutable job identifier and validated by Next.js/Supabase before persistence.
+## HMAC request contract
 
-Approval is not permission to perform arbitrary target activity. The current allowlist remains document_review, sarif_import, and report_generation, with no target contact or command execution.
+The signed canonical request contains:
 
-## Request authentication requirements
+- protocol version `PFORGE-SERVICE-V1`
+- key ID
+- HTTP method
+- fixed endpoint path
+- Unix timestamp
+- unique request ID
+- exact content type
+- SHA-256 digest of the exact raw request body
 
-Before implementing any network-facing service endpoint, a security review must choose and document one authentication mechanism. For a shared-secret HMAC design, all of the following are mandatory:
+The signature is HMAC-SHA-256 and is compared in constant time. Requests outside
+the five-minute timestamp window, unknown key IDs, malformed signatures, body
+changes, unsupported schemas and replayed request IDs are rejected. The Next.js
+dispatcher only accepts loopback service URLs. The worker callback is restricted
+to the fixed local Next.js callback path and does not follow redirects.
 
-- Use a high-entropy secret generated outside the repository and stored only in server-side secret storage. Never place it in browser bundles, local storage, job metadata, logs, source control, or client-visible environment variables.
-- Use HMAC-SHA-256 over a precisely specified canonical request representation. Define the method, path, timestamp, unique request identifier, content type, and exact raw body bytes as signed fields. Do not sign an ambiguously re-serialized JSON object.
-- Compare signatures in constant time. Reject malformed encodings and unknown key identifiers.
-- Enforce a short timestamp acceptance window and maintain a shared, durable replay/idempotency record for request identifiers. A process-local cache is insufficient when multiple instances exist.
-- Bind each request to one permitted operation and one immutable job ID. Never allow the caller to choose an arbitrary workspace, actor, permission, callback URL, or destination.
-- Enforce strict request schemas, a small body limit, content-type validation, rate limits, and private no-store responses.
-- Support key rotation with an explicit active key ID and bounded overlap. Revocation must take effect without redeploying client code.
-- Fail closed when authentication configuration is missing, invalid, expired, or inconsistent. Do not fall back to unauthenticated access or forwarded browser cookies.
-- Do not trust X-Forwarded-* headers for caller identity. If a trusted proxy is ever introduced, its exact trust configuration must be separately reviewed.
-- Keep secrets out of exception text, traces, audit summaries, and returned errors.
+Generate secrets outside the repository and keep them only in server-side
+environment configuration. Never put them in browser bundles, local storage,
+job metadata, logs, source control, or client-visible environment variables.
+The Supabase service-role key is used only by the server-only callback module
+to invoke the restricted result RPC.
 
-A signed request proves possession of a service credential, not user authorization. The receiver must still load the job from the authoritative store and independently verify its status, job type, immutable identity, and workspace/engagement relationship.
+## Result callback and provenance
 
-## Result callback requirements
+The callback accepts only a known job/workspace UUID pair, a terminal state,
+bounded object metadata and a matching error-code shape. The database function
+requires the `service_role`, checks that the job is approved and awaiting a
+terminal result, consumes the request ID, and persists the result atomically.
+Migration `202612240007_project_assessment_results_to_findings.sql` replaces
+the initial callback function with the transactional finding/evidence
+projection. Retries cannot create duplicate projections because a completed
+job cannot be finalized again and request IDs are unique.
 
-No result callback is implemented. Before adding one:
+A service signature proves possession of the service credential, not the
+truth of an analysis result. The callback never marks findings
+`tool_verified`; human validation remains required.
 
-- Accept only a known job ID and a result schema appropriate to that job type.
-- Verify the job is in the exact state required for result submission and that the result has not already been committed.
-- Enforce a strict result-size limit and reject unknown fields, non-finite numbers, malformed encodings, and unsupported artifact references.
-- Treat imported SARIF, document contents, filenames, URLs, and model-generated text as untrusted data. Do not interpret them as instructions or execute them.
-- Persist the result and its audit event atomically, with idempotency and a durable correlation ID.
-- Derive all workspace and engagement relationships from the stored job, never from callback-supplied identifiers.
-- Preserve provenance: distinguish imported, user-supplied, AI-assisted, and independently verified data. A service signature does not make a finding verified.
-- Ensure callback retries cannot duplicate findings, evidence, events, or state transitions.
+## Verification status and remaining production work
 
-## Required verification before network integration
+Repository tests cover HMAC validation, replay protection, request schemas,
+worker boundaries, artifact limits and static SQL migration contracts. GitHub
+Actions runs Python tests, frontend lint/build/auth smoke tests and CodeQL.
+These checks do not replace live integration tests against a disposable
+PostgreSQL/Supabase-compatible database with multiple authenticated workspace
+roles.
 
-- Valid signature and key ID accepted.
-- Missing, malformed, altered, expired, and unknown-key signatures rejected.
-- Replayed request IDs rejected across service instances.
-- Wrong method, path, content type, body, job ID, and operation rejected.
-- Pending, rejected, cancelled, failed, and already-completed jobs cannot be treated as approved work.
-- Cross-workspace and mismatched engagement records cannot be read or written.
-- Credential rotation and revocation tested.
-- Oversized payloads, malformed JSON, non-finite numbers, and unknown fields rejected.
-- Logs and error responses contain no credential material.
-- Failure of the authoritative database or authorization check fails closed.
-
-Static contract tests alone are not proof of authentication or tenant isolation. The implementation must be tested against a disposable PostgreSQL/Supabase-compatible environment with multiple authenticated workspace roles before it is described as production-ready.
+The Python adapter remains a single-process, local SQLite development service.
+Before production use, replace it with a separately reviewed deployment and
+durable distributed queue, add operational secret rotation/revocation, retry
+and monitoring procedures, and test concurrency, crash recovery, rollback and
+cross-workspace isolation. Do not expose the local adapter publicly.
 
 ## Explicit non-goals
 
-This contract does not authorize or implement live scanning, network probing, target discovery, exploitation, browser automation, arbitrary URL fetching, shell execution, or an unrestricted plugin/tool runner. Those are not part of this service handoff milestone.
+This handoff does not implement live scanning, network probing, target discovery,
+exploitation, browser automation, arbitrary URL fetching, shell execution, or
+an unrestricted plugin/tool runner. Approval of an offline artifact job does
+not authorize target interaction.
