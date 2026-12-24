@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+from datetime import datetime, timezone
 from dataclasses import asdict, dataclass
 from typing import Literal
 from urllib.parse import urlsplit
@@ -128,7 +129,16 @@ def validate_authorization(record: AuthorizationRecord, asset: RegisteredAsset,
     _nonempty(record.starts_at, "starts_at", 64)
     _nonempty(record.expires_at, "expires_at", 64)
     _nonempty(now_iso, "now_iso", 64)
-    if not (record.starts_at <= now_iso < record.expires_at):
+    try:
+        starts = datetime.fromisoformat(record.starts_at.replace("Z", "+00:00"))
+        expires = datetime.fromisoformat(record.expires_at.replace("Z", "+00:00"))
+        now = datetime.fromisoformat(now_iso.replace("Z", "+00:00"))
+        if any(value.tzinfo is None for value in (starts, expires, now)):
+            raise ValueError("timezone required")
+        starts, expires, now = (value.astimezone(timezone.utc) for value in (starts, expires, now))
+    except ValueError as exc:
+        raise ScopeError("Authorization timestamps must be valid timezone-aware ISO-8601 values") from exc
+    if not (starts <= now < expires):
         raise ScopeError("Authorization is not currently within its recorded validity window")
     if any(not isinstance(port, int) or isinstance(port, bool) or port < 1 or port > 65535
            for port in record.allowed_ports):
@@ -148,9 +158,13 @@ def target_is_in_scope(asset: RegisteredAsset, candidate: str,
         return True
     if (asset.asset_type in ("web", "api") and authorization.allow_subdomains
             and normalized.startswith("https://")):
-        base = asset.canonical_target.removeprefix("https://").split(":", 1)[0]
-        host = normalized.removeprefix("https://").split(":", 1)[0]
-        return host.endswith("." + base)
+        base_parts = urlsplit(asset.canonical_target)
+        candidate_parts = urlsplit(normalized)
+        candidate_port = candidate_parts.port or 443
+        if authorization.allowed_ports and candidate_port not in authorization.allowed_ports:
+            return False
+        return bool(candidate_parts.hostname and base_parts.hostname
+                    and candidate_parts.hostname.endswith("." + base_parts.hostname))
     return False
 
 
