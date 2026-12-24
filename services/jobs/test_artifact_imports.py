@@ -1,6 +1,6 @@
 import unittest
 
-from services.jobs.artifact_imports import ArtifactImportError, import_cloud_inventory, import_nmap_xml
+from services.jobs.artifact_imports import ArtifactImportError, import_cloud_inventory, import_nmap_xml, review_certificate_metadata
 from services.jobs.modules import execute_module, ModuleInputError
 
 
@@ -55,6 +55,29 @@ class ArtifactImportTests(unittest.TestCase):
         self.assertEqual(result["provider"], "aws")
         self.assertEqual(result["resource_count"], 1)
         self.assertEqual(result["findings"], [])
+
+
+    def test_certificate_metadata_review_flags_expiry_and_weak_signature(self):
+        result = review_certificate_metadata({
+            "not_after": "2000-01-01T00:00:00Z",
+            "subject_alt_names": [],
+            "signature_algorithm": "sha1WithRSAEncryption",
+        })
+        rules = {item["rule_id"] for item in result["findings"]}
+        self.assertIn("web_certificate_expired", rules)
+        self.assertIn("web_certificate_no_san", rules)
+        self.assertIn("web_certificate_weak_signature_algorithm", rules)
+        self.assertFalse(result["validated"])
+
+    def test_web_domain_review_includes_supplied_certificate_metadata(self):
+        result = execute_module("domain_review", {
+            "engine_id": "web",
+            "artifact": {
+                "headers": {"strict-transport-security": "max-age=31536000"},
+                "certificate_metadata": {"not_after": "2000-01-01T00:00:00Z"},
+            },
+        })
+        self.assertIn("web_certificate_expired", {item["rule_id"] for item in result["findings"]})
 
     def test_rejects_malformed_and_oversized_exports(self):
         with self.assertRaises(ArtifactImportError):
