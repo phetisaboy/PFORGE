@@ -48,8 +48,8 @@ class AssessmentJobMigrationContractTests(unittest.TestCase):
 
     def test_approval_is_owner_admin_only_and_queues_without_execution(self):
         self.assertIn("array['owner', 'admin']", self.approval)
-        self.assertIn("status = 'queued'", self.approval)
-        self.assertIn("status = 'cancelled'", self.approval)
+        self.assertIn("then 'queued'", self.approval)
+        self.assertIn("else 'cancelled'", self.approval)
         self.assertNotIn("perform public.", self.approval)
         self.assertNotIn("http", self.approval)
 
