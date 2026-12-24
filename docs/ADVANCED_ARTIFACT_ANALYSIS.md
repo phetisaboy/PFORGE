@@ -46,11 +46,17 @@ fetch feeds. Findings preserve advisory IDs and aliases and remain unvalidated.
 
 ## Integration boundary
 
-Existing authenticated findings and evidence routes remain the persistence
-surface. The signed job callback persists job result metadata, not a complete
-transaction that automatically creates finding and evidence rows for every
-finding. A dedicated idempotent result-to-record transaction and end-to-end
-database tests are still required before claiming automatic integration.
+The signed job callback now invokes the service-role-only
+`record_assessment_job_result` function. Migration
+`202612240007_project_assessment_results_to_findings.sql` replaces the initial
+callback function with one transaction that stores the terminal job result and
+projects up to 200 supplied findings into `engagement_findings`, each marked
+`ai_assisted` and `needs_review`, plus a linked evidence note. The projection
+records `validated: false` and never assigns `tool_verified`. The callback
+request ID is consumed idempotently in the same transaction. The repository
+includes static SQL contract tests; the migrations have not been applied to a
+live Supabase project, so live database integration and rollback behavior still
+require verification before production use.
 
 No live target, cloud account, DNS, IP, TLS endpoint, or network service is
 contacted by these artifact analyzers. Cloud and network reviews consume
