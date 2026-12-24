@@ -155,15 +155,17 @@ def target_is_in_scope(asset: RegisteredAsset, candidate: str,
         normalized = canonicalize_target(asset.asset_type, candidate)
     except ScopeError:
         return False
+    if asset.asset_type in ("web", "api"):
+        parsed_candidate = urlsplit(normalized)
+        candidate_port = parsed_candidate.port or 443
+        if candidate_port not in (authorization.allowed_ports or (443,)):
+            return False
     if normalized == asset.canonical_target:
         return True
     if (asset.asset_type in ("web", "api") and authorization.allow_subdomains
             and normalized.startswith("https://")):
         base_parts = urlsplit(asset.canonical_target)
         candidate_parts = urlsplit(normalized)
-        candidate_port = candidate_parts.port or 443
-        if authorization.allowed_ports and candidate_port not in authorization.allowed_ports:
-            return False
         return bool(candidate_parts.hostname and base_parts.hostname
                     and candidate_parts.hostname.endswith("." + base_parts.hostname))
     return False
