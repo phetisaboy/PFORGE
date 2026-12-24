@@ -1,0 +1,70 @@
+"""Local development API for PFORGE's non-executing job registry.
+
+Authentication and Supabase RLS integration are intentionally not faked here.
+Do not expose this development adapter to a network or production environment.
+"""
+from __future__ import annotations
+import os
+from typing import Any, Literal
+from uuid import UUID
+from fastapi import FastAPI, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
+from .store import JobNotFoundError, JobStore
+
+class JobCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    workspace_id: UUID
+    engagement_id: UUID
+    job_type: Literal["document_review", "sarif_import", "report_generation"]
+    input: dict[str, Any] = Field(default_factory=dict)
+
+class JobResponse(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    id: str
+    workspace_id: str
+    engagement_id: str
+    job_type: str
+    state: str
+    input: dict[str, Any]
+    result: dict[str, Any] | None = None
+    error_code: str | None = None
+    created_at: str
+    updated_at: str
+
+app = FastAPI(
+    title="PFORGE Job Service", version="0.1.0",
+    description=("Local development API for registering non-executing document and report jobs. "
+                 "Jobs remain awaiting approval; no target activity or worker execution is performed."),
+)
+store = JobStore(os.getenv("PFORGE_JOBS_DB", "pforge_jobs.sqlite3"))
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok", "service": "pforge-job-service"}
+
+@app.post("/jobs", response_model=JobResponse, status_code=201)
+def create_job(payload: JobCreate) -> dict[str, Any]:
+    if len(str(payload.input).encode("utf-8")) > 64 * 1024:
+        raise HTTPException(status_code=413, detail="Job input exceeds 64 KiB")
+    return store.create_job(
+        workspace_id=str(payload.workspace_id),
+        engagement_id=str(payload.engagement_id),
+        job_type=payload.job_type, input_data=payload.input)
+
+@app.get("/jobs", response_model=list[JobResponse])
+def list_jobs(workspace_id: UUID, limit: int = Query(default=50, ge=1, le=100)) -> list[dict[str, Any]]:
+    return store.list_jobs(str(workspace_id), limit)
+
+@app.get("/jobs/{job_id}", response_model=JobResponse)
+def get_job(job_id: UUID) -> dict[str, Any]:
+    try:
+        return store.get_job(str(job_id))
+    except JobNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Job not found") from exc
+
+@app.get("/jobs/{job_id}/events")
+def get_job_events(job_id: UUID) -> list[dict[str, Any]]:
+    try:
+        return store.list_events(str(job_id))
+    except JobNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Job not found") from exc
