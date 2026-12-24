@@ -56,6 +56,7 @@ def _result(engine: str, findings: list[dict[str, Any]], notes: list[str] | None
         "analysis_mode": "offline_artifact_review",
         "finding_count": len(findings),
         "findings": findings[:MAX_FINDINGS],
+        "findings_truncated": len(findings) > MAX_FINDINGS,
         "validated": False,
         "limitations": (notes or []) + [
             "Only caller-supplied artifacts were inspected; no target was contacted.",
