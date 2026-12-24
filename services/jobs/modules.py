@@ -10,6 +10,7 @@ from typing import Any
 
 from .domain_analysis import AnalysisInputError, analyze_domain
 from .advanced_analysis import AdvancedAnalysisError, analyze_python_source, match_osv_advisories
+from .artifact_imports import ArtifactImportError, import_cloud_inventory, import_nmap_xml
 
 MAX_ARTIFACT_CHARS = 64 * 1024
 MAX_FINDINGS = 500
@@ -169,11 +170,28 @@ def domain_review(data: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(engine_id, str) or not isinstance(artifact, dict):
         raise ModuleInputError("domain_review requires engine_id and an artifact object")
     try:
-        if engine_id == "dependency" and isinstance(artifact.get("osv_advisories"), list):
+        artifact_format = artifact.get("format")
+        if engine_id == "network" and artifact_format == "nmap_xml":
+            imported = import_nmap_xml(artifact.get("content", ""))
+            result = analyze_domain("network", {"content": {"rules": [], "services": imported["services"]}})
+            result["inventory_import"] = {
+                "format": imported["format"],
+                "host_count": imported["host_count"],
+                "service_count": imported["service_count"],
+                "limitations": imported["limitations"],
+            }
+        elif engine_id == "cloud" and artifact_format in {"aws_config", "azure_resource_graph", "gcp_cloud_asset_inventory"}:
+            provider = {"aws_config": "aws", "azure_resource_graph": "azure", "gcp_cloud_asset_inventory": "gcp"}[artifact_format]
+            result = import_cloud_inventory(provider, artifact.get("content", {}))
+            result["engine"] = "cloud"
+            result["analysis_mode"] = "offline_inventory_import"
+            result["finding_count"] = 0
+            result["findings"] = []
+        elif engine_id == "dependency" and isinstance(artifact.get("osv_advisories"), list):
             result = match_osv_advisories(artifact.get("packages", []), artifact["osv_advisories"])
         else:
             result = analyze_domain(engine_id, artifact)
-    except (AnalysisInputError, AdvancedAnalysisError) as exc:
+    except (AnalysisInputError, AdvancedAnalysisError, ArtifactImportError) as exc:
         raise ModuleInputError(str(exc)) from exc
     result["module"] = "domain_review"
     result["engine_id"] = engine_id
