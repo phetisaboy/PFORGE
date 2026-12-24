@@ -69,7 +69,7 @@ def analyze_web(data: dict[str, Any]) -> dict[str, Any]:
     """Review a supplied header report or server/proxy configuration text."""
     raw = data.get("artifact")
     if not isinstance(raw, dict):
-        raw = {"content": data.get("content", "")}
+        raw = data if isinstance(data.get("headers"), dict) else {"content": data.get("content", "")}
     content = _text(raw.get("content", ""), "content")
     headers = raw.get("headers")
     findings: list[dict[str, Any]] = []
