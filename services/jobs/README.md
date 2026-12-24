@@ -49,6 +49,23 @@ The Pentests job queue accepts a JSON object (maximum 64 KiB):
 - `sarif_import`: `{"sarif":{"version":"2.1.0","runs":[]}}` or a SARIF JSON string. Normalizes up to 500 supplied results and marks them unverified.
 - `report_generation`: `{"title":"Assessment","findings":[]}`. Generates Markdown from supplied records and explicitly records that findings have not been independently validated.
 
+## Eight domain analysis modules
+
+The separate `services/jobs/domain_analysis.py` module now provides bounded, offline analyzers for all eight registered domains:
+
+- `analyze_web`: reviews caller-supplied HTTP security-header reports and server/proxy configuration text.
+- `analyze_api`: reviews supplied OpenAPI JSON or schema text for declared security and transport configuration.
+- `analyze_network`: reviews supplied firewall-rule exports for broad allow declarations.
+- `analyze_cloud`: reviews supplied IAM policy JSON for wildcard action/resource declarations.
+- `analyze_source`: runs bounded source-pattern heuristics for selected risky coding patterns.
+- `analyze_dependency`: inventories supplied package manifests and flags loose version declarations; it does not query vulnerability databases or claim CVE coverage.
+- `analyze_container`: reviews supplied Dockerfile/configuration text for selected risky declarations.
+- `analyze_infrastructure`: reviews supplied infrastructure/Kubernetes text for selected risky declarations.
+
+Call `analyze_domain(engine_id, {"content": ...})` or the domain-specific function directly. API and cloud analyzers expect JSON content; network accepts a JSON object containing a `rules` array. The web analyzer accepts `{"artifact":{"headers":{...},"content":"..."}}`. Inputs are capped at 256 KiB and results are capped at 200 findings. Every finding is marked heuristic and unvalidated.
+
+These are initial artifact-review modules, not complete SAST/SCA/CSPM/container scanners and not live assessment engines. They do not fetch URLs, connect to IPs or cloud accounts, install packages, pull images, execute source, or modify infrastructure. The existing job queue still accepts only its three original job types; these domain analyzers are not yet wired into the queue/API.
+
 ## Approval and authenticated handoff
 
 1. A user submits a job through the authenticated Next.js route. Supabase RLS checks workspace membership and engagement ownership.
