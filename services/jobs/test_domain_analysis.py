@@ -20,6 +20,18 @@ class DomainAnalysisTests(unittest.TestCase):
         result = analyze_network({"content": {"rules": [{"source": "0.0.0.0/0", "action": "allow"}]}})
         self.assertIn("network_broad_source_allow", {f["rule_id"] for f in result["findings"]})
 
+    def test_network_reviews_supplied_service_inventory(self):
+        result = analyze_network({"content": {
+            "rules": [],
+            "services": [
+                {"name": "telnet", "port": 23, "public": True},
+                {"name": "ssh", "port": 22, "exposure": "internet"},
+            ],
+        }})
+        rules = {item["rule_id"] for item in result["findings"]}
+        self.assertIn("network_public_legacy_service", rules)
+        self.assertIn("network_public_management_service", rules)
+
     def test_cloud_flags_wildcard_actions(self):
         result = analyze_cloud({"content": {"Statement": [{"Effect": "Allow", "Action": "*", "Resource": "*"}]}})
         self.assertIn("cloud_wildcard_action_allow", {f["rule_id"] for f in result["findings"]})
