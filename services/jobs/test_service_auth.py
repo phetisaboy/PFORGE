@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from services.jobs.service_auth import (
@@ -123,6 +124,24 @@ class ServiceAuthTests(unittest.TestCase):
                 signature=self.signature, replay_store=self.store,
                 now=BASE["timestamp"],
             )
+
+    def test_concurrent_replay_claims_allow_exactly_one_request(self):
+        shared_store = ReplayStore(Path(self.temp_dir.name) / "concurrent.sqlite3")
+
+        def claim():
+            try:
+                verify_request(
+                    SECRET, **BASE, signature=self.signature,
+                    replay_store=shared_store, now=BASE["timestamp"],
+                )
+                return "accepted"
+            except ReplayError:
+                return "replay"
+
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            outcomes = list(executor.map(lambda _: claim(), range(8)))
+        self.assertEqual(outcomes.count("accepted"), 1)
+        self.assertEqual(outcomes.count("replay"), 7)
 
     def test_replay_claim_survives_store_reopen(self):
         self.verify()
