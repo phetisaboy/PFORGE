@@ -33,6 +33,21 @@ class DomainAnalysisTests(unittest.TestCase):
         self.assertIn("dependency_range_not_fully_pinned", {f["rule_id"] for f in result["findings"]})
         self.assertTrue(any("No vulnerability database" in item for item in result["limitations"]))
 
+    def test_dependency_inventories_npm_lockfile_and_sbom_components(self):
+        lock = analyze_dependency({"content": {
+            "lockfileVersion": 3,
+            "packages": {
+                "": {"name": "fixture"},
+                "node_modules/demo": {"name": "demo", "version": "1.2.3"},
+            },
+        }})
+        self.assertTrue(any("Dependency entries inventoried: 1" in note for note in lock["limitations"]))
+        sbom = analyze_dependency({"content": {
+            "bomFormat": "CycloneDX",
+            "components": [{"name": "demo-lib", "version": "2.0.0"}],
+        }})
+        self.assertTrue(any("Dependency entries inventoried: 1" in note for note in sbom["limitations"]))
+
     def test_container_flags_privileged_mode(self):
         result = analyze_container({"content": 'docker run --privileged image'})
         self.assertIn("container_privileged_mode", {f["rule_id"] for f in result["findings"]})
