@@ -7,11 +7,14 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import time
+from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+from .service_auth import AuthenticationError, ReplayStore, verify_keyring_request
 from .store import JobNotFoundError, JobStore
 
 class JobCreate(BaseModel):
@@ -20,6 +23,15 @@ class JobCreate(BaseModel):
     engagement_id: UUID
     job_type: Literal["document_review", "sarif_import", "report_generation"]
     input: dict[str, Any] = Field(default_factory=dict)
+
+class DispatchEnvelope(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    job_id: UUID
+    workspace_id: UUID
+    engagement_id: UUID
+    job_type: Literal["document_review", "sarif_import", "report_generation"]
+    input: dict[str, Any] = Field(default_factory=dict)
+
 
 class JobResponse(BaseModel):
     model_config = ConfigDict(extra="allow")
@@ -36,8 +48,8 @@ class JobResponse(BaseModel):
 
 app = FastAPI(
     title="PFORGE Job Service", version="0.1.0",
-    description=("Local development API for registering non-executing document and report jobs. "
-                 "Jobs remain awaiting approval; no target activity or worker execution is performed."),
+    description=("Loopback-only development service for approved offline artifact-processing jobs. "
+                 "No target activity, network scanning, or command execution is supported."),
 )
 store = JobStore(os.getenv("PFORGE_JOBS_DB", "pforge_jobs.sqlite3"))
 MAX_INPUT_BYTES = 64 * 1024
@@ -130,3 +142,62 @@ def get_job_events(job_id: UUID) -> list[dict[str, Any]]:
         return store.list_events(str(job_id))
     except JobNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Job not found") from exc
+
+
+def _service_keyring() -> dict[str, bytes]:
+    raw = os.getenv("PFORGE_SERVICE_HMAC_KEYS", "")
+    if not raw:
+        raise HTTPException(status_code=503, detail="Service authentication is not configured")
+    try:
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict) or not parsed:
+            raise ValueError("empty keyring")
+        keyring = {key: bytes.fromhex(value) for key, value in parsed.items()
+                    if isinstance(key, str) and isinstance(value, str)}
+        if len(keyring) != len(parsed) or any(len(secret) < 32 for secret in keyring.values()):
+            raise ValueError("invalid key material")
+        return keyring
+    except (ValueError, TypeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=503, detail="Service authentication configuration is invalid") from exc
+
+
+@app.post("/internal/dispatch", status_code=202)
+async def dispatch_approved_job(request: Request) -> dict[str, Any]:
+    """Accept only signed handoffs from the authenticated Next.js approval boundary."""
+    raw_body = await request.body()
+    if len(raw_body) > 72 * 1024:
+        raise HTTPException(status_code=413, detail="Dispatch envelope is too large")
+    key_id = request.headers.get("x-pforge-key-id", "")
+    timestamp_text = request.headers.get("x-pforge-timestamp", "")
+    request_id = request.headers.get("x-pforge-request-id", "")
+    signature = request.headers.get("x-pforge-signature", "")
+    content_type = request.headers.get("content-type", "")
+    try:
+        timestamp = int(timestamp_text)
+        replay_path = os.getenv("PFORGE_REPLAY_DB", "pforge_replay.sqlite3")
+        verify_keyring_request(
+            _service_keyring(), key_id=key_id, method="POST", path="/internal/dispatch",
+            timestamp=timestamp, request_id=request_id, content_type=content_type,
+            body=raw_body, signature=signature,
+            replay_store=ReplayStore(Path(replay_path)),
+            max_age_seconds=300,
+        )
+    except (ValueError, AuthenticationError) as exc:
+        raise HTTPException(status_code=401, detail="Invalid or replayed service request") from exc
+
+    try:
+        payload = DispatchEnvelope.model_validate_json(raw_body)
+        input_size = serialized_input_size(payload.input)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail="Invalid dispatch envelope") from exc
+    if input_size > MAX_INPUT_BYTES:
+        raise HTTPException(status_code=413, detail="Job input exceeds 64 KiB")
+    try:
+        job = store.create_dispatched_job(
+            job_id=str(payload.job_id), workspace_id=str(payload.workspace_id),
+            engagement_id=str(payload.engagement_id), job_type=payload.job_type,
+            input_data=payload.input,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail="Job ID conflicts with an existing dispatch") from exc
+    return {"accepted": True, "job_id": job["id"], "state": job["state"]}
