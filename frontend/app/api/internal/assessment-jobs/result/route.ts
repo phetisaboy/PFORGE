@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { isPlainRecord, isUuid } from "@/lib/security-records";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 
-export const runtime = "nodejs";
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
 const CALLBACK_PATH = "/api/internal/assessment-jobs/result";
 
