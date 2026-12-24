@@ -25,6 +25,16 @@ type JobEvent = {
   summary: string;
   created_at: string;
 };
+const DOMAIN_ENGINES = [
+  { value: "web", label: "Web Assessment" },
+  { value: "api", label: "API Assessment" },
+  { value: "network", label: "Network Assessment" },
+  { value: "cloud", label: "Cloud Assessment" },
+  { value: "source", label: "Source Code Analysis" },
+  { value: "dependency", label: "Dependency Analysis" },
+  { value: "container", label: "Container Assessment" },
+  { value: "infrastructure", label: "Infrastructure Assessment" },
+] as const;
 const JOB_TYPES = [
   { value: "document_review", label: "Document review", detail: "Queue a review of supplied assessment documents." },
   { value: "sarif_import", label: "SARIF import", detail: "Queue ingestion of a supplied SARIF results file." },
@@ -44,6 +54,7 @@ export default function AssessmentJobQueue() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [moduleInput, setModuleInput] = useState("{}");
+  const [domainEngine, setDomainEngine] = useState<typeof DOMAIN_ENGINES[number]["value"]>("web");
   const selectedWorkspace = workspaces.find((item) => item.id === workspaceId);
   const canApprove = selectedWorkspace?.role === "owner" || selectedWorkspace?.role === "admin";
 
@@ -114,6 +125,9 @@ export default function AssessmentJobQueue() {
       let parsedInput: unknown;
       try { parsedInput = JSON.parse(moduleInput); } catch { throw new Error("Module input must be valid JSON."); }
       if (!parsedInput || typeof parsedInput !== "object" || Array.isArray(parsedInput)) throw new Error("Module input must be a JSON object.");
+      const jobInput = jobType === "domain_review"
+        ? { engine_id: domainEngine, artifact: parsedInput }
+        : parsedInput;
       const response = await fetch("/api/assessment-jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -121,7 +135,7 @@ export default function AssessmentJobQueue() {
           workspaceId,
           engagementId,
           jobType,
-          inputMetadata: parsedInput,
+          inputMetadata: jobInput,
           idempotencyKey: crypto.randomUUID(),
         }),
       });
@@ -194,9 +208,14 @@ export default function AssessmentJobQueue() {
           </label>
         </div>
       ) : null}
+      <label className="block text-[10px] text-slate-400">Domain engine
+        <select value={domainEngine} onChange={(event) => setDomainEngine(event.target.value as typeof domainEngine)} className="mt-2 h-10 w-full rounded-lg border border-white/10 bg-[#080f20] px-3 text-xs text-white">
+          {DOMAIN_ENGINES.map((engine) => <option key={engine.value} value={engine.value}>{engine.label}</option>)}
+        </select>
+      </label>
       <label className="block text-[10px] text-slate-400">Module input (JSON)
         <textarea value={moduleInput} onChange={(event) => setModuleInput(event.target.value)} rows={5} spellCheck={false} className="mt-2 w-full rounded-lg border border-white/10 bg-[#080f20] p-3 font-mono text-[11px] text-slate-200" placeholder='{"source_text":"...","language":"python"}' />
-        <span className="mt-1 block text-[9px] text-slate-600">Domain review: provide engine_id and artifact fields; engine_id may be web, api, network, cloud, source, dependency, container, or infrastructure. Document review: source_text + optional language. SARIF: sarif object or JSON string. Report: title + findings array. Maximum input size is 64 KiB.</span>
+        <span className="mt-1 block text-[9px] text-slate-600">For Eight-domain artifact review, select an engine above and enter only its artifact object here. Document review: source_text + optional language. SARIF: sarif object or JSON string. Report: title + findings array. Maximum input size is 64 KiB.</span>
       </label>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {JOB_TYPES.map((item) => <div key={item.value} className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
