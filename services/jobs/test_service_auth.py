@@ -85,6 +85,12 @@ class ServiceAuthTests(unittest.TestCase):
                 with self.assertRaises(AuthenticationError):
                     sign_request(SECRET, **{**BASE, "path": path})
 
+    def test_http_method_must_be_uppercase_ascii_token(self):
+        for method in ("post", "POSTÉ", "GET/ADMIN", ""):
+            with self.subTest(method=method):
+                with self.assertRaises(AuthenticationError):
+                    sign_request(SECRET, **{**BASE, "method": method})
+
     def test_boolean_timestamp_is_rejected(self):
         with self.assertRaises(AuthenticationError):
             sign_request(SECRET, **{**BASE, "timestamp": True})
