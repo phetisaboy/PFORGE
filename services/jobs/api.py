@@ -38,6 +38,27 @@ app = FastAPI(
 )
 store = JobStore(os.getenv("PFORGE_JOBS_DB", "pforge_jobs.sqlite3"))
 
+def assert_local_development_environment(environ: dict[str, str] | None = None) -> None:
+    """Refuse to start the SQLite adapter in recognizable production runtimes."""
+    values = os.environ if environ is None else environ
+    production_markers = (
+        values.get("NODE_ENV", "").lower() == "production",
+        values.get("VERCEL") == "1",
+        bool(values.get("K_SERVICE")),
+        bool(values.get("FLY_APP_NAME")),
+        bool(values.get("RAILWAY_ENVIRONMENT")),
+        bool(values.get("RENDER")),
+    )
+    if any(production_markers):
+        raise RuntimeError(
+            "The SQLite PFORGE job adapter is local-development only; "
+            "production startup is disabled."
+        )
+
+@app.on_event("startup")
+def enforce_local_only_runtime() -> None:
+    assert_local_development_environment()
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "pforge-job-service"}
