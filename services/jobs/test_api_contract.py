@@ -1,7 +1,7 @@
 import unittest
 from pydantic import ValidationError
 
-from services.jobs.api import JobCreate
+from services.jobs.api import JobCreate, MAX_INPUT_BYTES, serialized_input_size
 
 WORKSPACE = "00000000-0000-4000-8000-000000000001"
 ENGAGEMENT = "00000000-0000-4000-8000-000000000002"
@@ -46,6 +46,16 @@ class JobRequestContractTests(unittest.TestCase):
                 job_type="document_review",
                 input={},
             )
+
+    def test_input_size_uses_compact_utf8_json_bytes(self):
+        self.assertEqual(serialized_input_size({"label": "café"}), len('{"label":"café"}'.encode("utf-8")))
+
+    def test_input_size_rejects_non_finite_numbers(self):
+        with self.assertRaises(ValueError):
+            serialized_input_size({"score": float("nan")})
+
+    def test_input_limit_constant_is_64_kib(self):
+        self.assertEqual(MAX_INPUT_BYTES, 64 * 1024)
 
 
 if __name__ == "__main__":
