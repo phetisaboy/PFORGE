@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from services.jobs.service_auth import (
-    AuthenticationError, ReplayError, ReplayStore, sign_request, verify_request,
+    AuthenticationError, ReplayError, ReplayStore, sign_request, verify_keyring_request, verify_request,
 )
 
 SECRET = b"test-only-secret-material-at-least-32-bytes"
@@ -91,6 +91,24 @@ class ServiceAuthTests(unittest.TestCase):
     def test_memory_replay_store_is_rejected(self):
         with self.assertRaises(ValueError):
             ReplayStore(":memory:")
+
+    def test_keyring_accepts_configured_rotation_key(self):
+        old_secret = b"previous-test-secret-material-at-least-32-bytes"
+        old_request = {**BASE, "key_id": "previous-v1", "request_id": "request-id-00000002"}
+        old_signature = sign_request(old_secret, **old_request)
+        verify_keyring_request(
+            {"local-test-v1": SECRET, "previous-v1": old_secret},
+            **old_request, signature=old_signature, replay_store=self.store,
+            now=BASE["timestamp"],
+        )
+
+    def test_keyring_rejects_unknown_key_id(self):
+        with self.assertRaisesRegex(AuthenticationError, "Unknown"):
+            verify_keyring_request(
+                {"local-test-v1": SECRET}, **{**BASE, "key_id": "retired-v0"},
+                signature=self.signature, replay_store=self.store,
+                now=BASE["timestamp"],
+            )
 
     def test_replay_claim_survives_store_reopen(self):
         self.verify()
