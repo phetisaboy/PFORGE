@@ -30,7 +30,7 @@ class DispatchEnvelope(BaseModel):
     job_id: UUID
     workspace_id: UUID
     engagement_id: UUID
-    job_type: Literal["document_review", "sarif_import", "report_generation"]
+    job_type: Literal["document_review", "sarif_import", "report_generation", "domain_review"]
     input: dict[str, Any] = Field(default_factory=dict)
 
 
