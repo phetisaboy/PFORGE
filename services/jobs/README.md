@@ -1,70 +1,74 @@
-# PFORGE Job Service (development foundation)
+# PFORGE Offline Assessment Job Service
 
-This package adds a local FastAPI registry for non-executing workflow jobs. It currently supports registration and retrieval of document review, SARIF import, and report generation jobs. New jobs are recorded as awaiting_approval; this first slice does not approve, execute, or schedule jobs.
+This local-development service accepts signed handoffs for Supabase-approved jobs and runs bounded offline processing over user-supplied artifacts. It supports source-pattern review, SARIF normalization, and report generation. It does not scan targets, make outbound network requests, execute submitted code, or invoke shell commands.
 
-## Run locally
+## Local setup
 
 From the repository root:
 
     py -m venv .venv
     .venv\Scripts\Activate.ps1
     py -m pip install -r services/jobs/requirements.txt
+
+Use one local SQLite database for the API and worker:
+
     $env:PFORGE_JOBS_DB = "services/jobs/pforge_jobs.sqlite3"
+    $env:PFORGE_REPLAY_DB = "services/jobs/pforge_replay.sqlite3"
+
+Generate a local-only random HMAC key (64 hexadecimal characters or more) and configure the same value in both processes. Do not commit it:
+
+    $key = -join ((1..32 | ForEach-Object { '{0:x2}' -f (Get-Random -Maximum 256) }))
+    $env:PFORGE_SERVICE_HMAC_KEY = $key
+    $env:PFORGE_SERVICE_HMAC_KEY_ID = "local-dev"
+    $env:PFORGE_SERVICE_HMAC_KEYS = "{\"local-dev\":\"$key\"}"
+    $env:PFORGE_JOB_SERVICE_URL = "http://127.0.0.1:8010"
+
+Start the API in one terminal:
+
     py -m uvicorn services.jobs.api:app --host 127.0.0.1 --port 8010
 
-Open the interactive API documentation at http://127.0.0.1:8010/docs.
+Start the worker in a second terminal:
 
-## API
+    $env:PFORGE_JOBS_DB = "services/jobs/pforge_jobs.sqlite3"
+    py -m services.jobs.worker --database $env:PFORGE_JOBS_DB
 
-- GET /health: process health check.
-- POST /jobs: register a supported non-executing job; response is awaiting_approval.
-- GET /jobs?workspace_id=<uuid>: list jobs for a workspace identifier.
-- GET /jobs/{job_id}: retrieve one job.
-- GET /jobs/{job_id}/events: retrieve its append-only event history.
+The worker polls the local database and claims queued jobs atomically. Use Ctrl+C to stop it. For a one-shot worker invocation:
 
-Example request body:
+    py -m services.jobs.worker --database $env:PFORGE_JOBS_DB --once
 
-    {
-      "workspace_id": "00000000-0000-4000-8000-000000000001",
-      "engagement_id": "00000000-0000-4000-8000-000000000002",
-      "job_type": "sarif_import",
-      "input": {"source_label": "local-demo.sarif"}
-    }
+Configure the same server-only values in the Next.js development server environment. Restart Next.js after changing environment variables. The Next.js dispatch route defaults to 127.0.0.1:8010 and rejects non-loopback service URLs.
 
-## Security boundary
+## Supported module input
 
-This is a local development adapter only. It has no authentication or Supabase RLS integration, so it must remain bound to loopback (127.0.0.1) and must not be exposed to a LAN, public network, or production. The API also rejects requests whose direct ASGI peer address is not a loopback IP. This is defense-in-depth, not a substitute for binding the server to 127.0.0.1; do not place it behind a public reverse proxy. Workspace and engagement UUIDs are identifiers supplied by the caller, not verified authorization. Do not put secrets or sensitive evidence in job input.
+The Pentests job queue accepts a JSON object (maximum 64 KiB):
 
-Production integration must authenticate the user through the existing Next.js/Supabase session, verify workspace membership and engagement ownership server-side, and persist jobs/events through the existing Supabase workspace model and RLS. This adapter does not perform scans, contact targets, execute commands, approve jobs, or run background workers. Those capabilities are not implied by a job state.
+- `document_review`: `{"source_text":"...","language":"python"}`. Runs simple offline heuristics for potentially hardcoded secrets, dynamic code execution, shell execution flags, and disabled TLS verification. Results are heuristic review signals, not proof of vulnerabilities.
+- `sarif_import`: `{"sarif":{"version":"2.1.0","runs":[]}}` or a SARIF JSON string. Normalizes up to 500 supplied results and marks them unverified.
+- `report_generation`: `{"title":"Assessment","findings":[]}`. Generates Markdown from supplied records and explicitly records that findings have not been independently validated.
 
+## Approval and authenticated handoff
 
-## Security regression tests
+1. A user submits a job through the authenticated Next.js route. Supabase RLS checks workspace membership and engagement ownership.
+2. An eligible workspace owner/admin approves it through the database approval function. Submitters cannot approve their own jobs.
+3. The Next.js dispatch route re-reads the job through the user's session-bound Supabase client and verifies that the database says `approval_status=approved` and `status=queued`.
+4. Next.js signs the exact JSON envelope with HMAC-SHA-256. The Python API verifies the signature, freshness, key ID, and one-time request ID before accepting it.
+5. The Python worker processes only the three allowlisted offline modules and records the result in its local SQLite store.
 
-The Python test suite includes static migration-contract checks for the database
-security invariants: the job-type allowlist, engagement/workspace relationship,
-client grants, immutable submitted inputs, owner/admin approval, submitter
-self-approval prevention, and workspace-bound event records.
+The HMAC key must remain server-side. The browser never receives it. Replay tracking is SQLite-backed for local development only. The Python API rejects non-loopback clients and recognizable production runtimes. This is a local integration, not a production deployment.
 
-These checks detect accidental removal of important SQL guards, but they are
-not a substitute for applying the migrations to a disposable PostgreSQL test
-database and exercising RLS with multiple authenticated workspace roles.
+## Important current limitations
 
+- The Python worker's job/result store is local SQLite. Results are not yet written back into Supabase `assessment_jobs.result_metadata`; the Next.js queue therefore remains the authoritative approval/history view, while local worker output is currently visible in the SQLite job store.
+- The API and worker must run on the same development machine and share the same database path.
+- Do not expose the Python service through a reverse proxy or public network.
+- There is no live target scanning, network probing, exploitation, arbitrary URL fetching, code execution, subprocess use, or command execution.
+- Static source review is deliberately heuristic and does not replace a dedicated SAST engine or human verification.
+- The SQL migration tests are contract checks, not a substitute for applying migrations to a disposable PostgreSQL instance and testing RLS.
 
-## Isolated service-authentication primitives
+## Tests
 
-`service_auth.py` contains a dependency-free HMAC-SHA-256 signing and verification
-primitive plus a SQLite replay-ID store. Its tests cover request-field binding,
-freshness, malformed signatures, and replay rejection across store reopen.
+From the repository root:
 
-These primitives are **not wired to FastAPI** and do not authenticate the current
-job API. The current API remains loopback-only and unauthenticated. The SQLite
-replay store is a local test/development implementation, not a shared multi-instance
-production replay database. A valid service signature would still need to be
-followed by an authoritative job lookup and workspace/approval validation.
+    py -m unittest discover -s services/jobs -p "test_*.py" -v
 
-
-The isolated authentication primitives also expose a keyring verifier that selects
-a configured secret by key ID and rejects unknown IDs. This supports testing a
-rotation window where both current and previous keys are temporarily configured.
-It does not provision, store, rotate, or revoke real secrets; those responsibilities
-belong to a reviewed server-side secret-management integration.
+The suite covers lifecycle transitions, SQLite persistence, append-only events, HMAC validation/replay protection, offline module behavior, and worker queue behavior.
