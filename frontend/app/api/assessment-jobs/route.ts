@@ -117,14 +117,14 @@ export async function POST(request: NextRequest) {
       input_metadata: inputMetadata,
       ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
     })
-    .select("id, workspace_id, engagement_id, created_by, job_type, status, approval_status, created_at, updated_at")
+    .select("id, workspace_id, engagement_id, created_by, job_type, status, approval_status, approval_decided_by, approval_decided_at, idempotency_key, input_metadata, result_metadata, error_code, created_at, updated_at")
     .single();
 
   if (error) {
     if (error.code === "23505" && idempotencyKey) {
       const { data: existing, error: lookupError } = await supabase
         .from("assessment_jobs")
-        .select("id, workspace_id, engagement_id, created_by, job_type, status, approval_status, input_metadata, created_at, updated_at")
+        .select("id, workspace_id, engagement_id, created_by, job_type, status, approval_status, approval_decided_by, approval_decided_at, idempotency_key, input_metadata, result_metadata, error_code, created_at, updated_at")
         .eq("workspace_id", workspaceId)
         .eq("idempotency_key", idempotencyKey)
         .maybeSingle();
