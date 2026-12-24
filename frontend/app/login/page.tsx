@@ -1,12 +1,9 @@
 import Link from "next/link";
 import AuthShell from "@/components/AuthShell";
-import { signIn, signInWithOAuth } from "@/app/auth/actions";
+import { signInWithOAuth } from "@/app/auth/actions";
 
 const messages: Record<string, string> = {
-  "missing-fields": "Enter your email and password.",
-  "invalid-credentials": "The email or password was not accepted.",
-  "confirmation-failed": "The confirmation link could not be verified. Try signing in again.",
-  oauth: "That sign-in provider is unavailable or not configured yet. Try email instead.",
+  oauth: "That sign-in provider is unavailable or not configured yet. Try again later.",
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -41,19 +38,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </button>
         </form>
       </div>
-
-      <div className="pforge-auth-divider"><span />OR CONTINUE WITH EMAIL<span /></div>
-
-      <form action={signIn} className="pforge-auth-fields">
-        <label>Email address
-          <input name="email" type="email" autoComplete="email" placeholder="you@company.com" required />
-        </label>
-        <label>Password
-          <input name="password" type="password" autoComplete="current-password" placeholder="Enter your password" required />
-        </label>
-        <div className="pforge-auth-forgot"><Link href="/forgot-password">Forgot password?</Link></div>
-        <button type="submit" className="pforge-auth-submit">Continue with email <span aria-hidden="true">→</span></button>
-      </form>
 
       <p className="pforge-auth-switch">New to PFORGE? <Link href="/signup">Create an account</Link></p>
     </AuthShell>
