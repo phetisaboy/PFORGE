@@ -42,6 +42,7 @@ export default function AssessmentJobQueue() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [moduleInput, setModuleInput] = useState("{}");
   const selectedWorkspace = workspaces.find((item) => item.id === workspaceId);
   const canApprove = selectedWorkspace?.role === "owner" || selectedWorkspace?.role === "admin";
 
@@ -109,6 +110,9 @@ export default function AssessmentJobQueue() {
     if (!workspaceId || !engagementId) return;
     setBusy(jobType); setError(""); setNotice("");
     try {
+      let parsedInput: unknown;
+      try { parsedInput = JSON.parse(moduleInput); } catch { throw new Error("Module input must be valid JSON."); }
+      if (!parsedInput || typeof parsedInput !== "object" || Array.isArray(parsedInput)) throw new Error("Module input must be a JSON object.");
       const response = await fetch("/api/assessment-jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -116,7 +120,7 @@ export default function AssessmentJobQueue() {
           workspaceId,
           engagementId,
           jobType,
-          inputMetadata: { requestedFrom: "pentests_workspace" },
+          inputMetadata: parsedInput,
           idempotencyKey: crypto.randomUUID(),
         }),
       });
@@ -146,6 +150,23 @@ export default function AssessmentJobQueue() {
     } finally { setBusy(""); }
   }
 
+  async function dispatch(jobId: string) {
+    setBusy(jobId); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/assessment-jobs/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId, workspaceId }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Approved job could not be dispatched.");
+      setNotice("Approved job handed to the local Python worker queue. Run the worker process to process it.");
+      await loadJobs(workspaceId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Job dispatch failed.");
+    } finally { setBusy(""); }
+  }
+
   const eventByJob = new Map<string, JobEvent[]>();
   for (const event of events) eventByJob.set(event.job_id, [...(eventByJob.get(event.job_id) || []), event]);
 
@@ -154,7 +175,7 @@ export default function AssessmentJobQueue() {
       <div>
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-neutral-300">PFORGE / JOB CONTROL</p>
         <h2 className="mt-1 text-lg font-semibold text-white">Assessment job queue</h2>
-        <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-400">Submit record-processing jobs and review their approval history. Approval only queues a job; no worker or live target activity is connected yet.</p>
+        <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-400">Submit supplied artifacts for offline source-pattern review, SARIF normalization, or report generation. Approved jobs can be handed to the local Python worker. No target activity or network scanning is performed.</p>
       </div>
       {error && <p role="alert" className="rounded-lg border border-rose-400/20 bg-rose-500/5 p-3 text-xs text-rose-200">{error}</p>}
       {notice && <p role="status" className="rounded-lg border border-emerald-400/20 bg-emerald-500/5 p-3 text-xs text-emerald-200">{notice}</p>}
@@ -172,6 +193,10 @@ export default function AssessmentJobQueue() {
           </label>
         </div>
       ) : null}
+      <label className="block text-[10px] text-slate-400">Module input (JSON)
+        <textarea value={moduleInput} onChange={(event) => setModuleInput(event.target.value)} rows={5} spellCheck={false} className="mt-2 w-full rounded-lg border border-white/10 bg-[#080f20] p-3 font-mono text-[11px] text-slate-200" placeholder='{"source_text":"...","language":"python"}' />
+        <span className="mt-1 block text-[9px] text-slate-600">Document review: source_text + optional language. SARIF: sarif object or JSON string. Report: title + findings array. Maximum input size is 64 KiB.</span>
+      </label>
       <div className="grid gap-3 md:grid-cols-3">
         {JOB_TYPES.map((item) => <div key={item.value} className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
           <h3 className="text-xs font-semibold text-slate-200">{item.label}</h3>
@@ -187,6 +212,9 @@ export default function AssessmentJobQueue() {
               <div><p className="text-xs font-semibold text-slate-200">{job.job_type.replaceAll("_", " ")}</p><p className="mt-1 text-[10px] text-slate-500">{engagements.find((item) => item.id === job.engagement_id)?.name || "Engagement"} · {new Date(job.created_at).toLocaleString()}</p></div>
               <div className="flex gap-2 text-[9px]"><span className="rounded-full border border-white/10 px-2 py-1 text-slate-300">{job.status}</span><span className="rounded-full border border-amber-400/20 px-2 py-1 text-amber-200">{job.approval_status}</span></div>
             </div>
+            {job.approval_status === "approved" && job.status === "queued" && canApprove && <div className="mt-3">
+              <button type="button" disabled={Boolean(busy)} onClick={() => void dispatch(job.id)} className="rounded-lg border border-sky-400/20 px-3 py-2 text-[10px] text-sky-200 disabled:opacity-40">{busy === job.id ? "Dispatching…" : "Dispatch to local worker"}</button>
+            </div>}
             {job.approval_status === "pending" && canApprove && <div className="mt-3 flex gap-2">
               <button type="button" disabled={Boolean(busy)} onClick={() => void decide(job.id, "approved")} className="rounded-lg border border-emerald-400/20 px-3 py-2 text-[10px] text-emerald-200 disabled:opacity-40">Approve</button>
               <button type="button" disabled={Boolean(busy)} onClick={() => void decide(job.id, "rejected")} className="rounded-lg border border-rose-400/20 px-3 py-2 text-[10px] text-rose-200 disabled:opacity-40">Reject</button>
