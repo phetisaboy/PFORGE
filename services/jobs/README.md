@@ -48,3 +48,16 @@ self-approval prevention, and workspace-bound event records.
 These checks detect accidental removal of important SQL guards, but they are
 not a substitute for applying the migrations to a disposable PostgreSQL test
 database and exercising RLS with multiple authenticated workspace roles.
+
+
+## Isolated service-authentication primitives
+
+`service_auth.py` contains a dependency-free HMAC-SHA-256 signing and verification
+primitive plus a SQLite replay-ID store. Its tests cover request-field binding,
+freshness, malformed signatures, and replay rejection across store reopen.
+
+These primitives are **not wired to FastAPI** and do not authenticate the current
+job API. The current API remains loopback-only and unauthenticated. The SQLite
+replay store is a local test/development implementation, not a shared multi-instance
+production replay database. A valid service signature would still need to be
+followed by an authoritative job lookup and workspace/approval validation.
