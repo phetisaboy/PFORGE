@@ -14,6 +14,9 @@ type Job = {
   created_by: string;
   created_at: string;
   approval_decided_by?: string | null;
+  approval_decided_at?: string | null;
+  result_metadata?: Record<string, unknown>;
+  error_code?: string | null;
 };
 type JobEvent = {
   id: string;
@@ -190,6 +193,21 @@ export default function AssessmentJobQueue() {
             </div>}
             <div className="mt-3 border-t border-white/[0.06] pt-2">
               {(eventByJob.get(job.id) || []).slice(0, 3).map((event) => <p key={event.id} className="mt-1 text-[9px] text-slate-500">{event.event_type.replaceAll("_", " ")} · {event.summary}</p>)}
+              <details className="mt-3 rounded-lg border border-white/[0.06] bg-black/10 p-3">
+                <summary className="cursor-pointer text-[10px] font-medium text-slate-400">Job details and full history</summary>
+                <div className="mt-3 space-y-2 text-[10px] text-slate-500">
+                  <p className="break-all">Job ID: <span className="font-mono text-slate-400">{job.id}</span></p>
+                  <p>Submitted by: <span className="font-mono text-slate-400">{job.created_by}</span></p>
+                  {job.approval_decided_by && <p>Decision recorded by: <span className="font-mono text-slate-400">{job.approval_decided_by}</span></p>}
+                  {job.approval_decided_at && <p>Decision time: <span className="text-slate-400">{new Date(job.approval_decided_at).toLocaleString()}</span></p>}
+                  {job.error_code && <p className="text-rose-300">Error code: {job.error_code}</p>}
+                  {job.result_metadata && Object.keys(job.result_metadata).length > 0 && <div><p className="mb-1">Recorded result metadata</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-black/20 p-2 text-[9px] text-slate-300">{JSON.stringify(job.result_metadata, null, 2)}</pre></div>}
+                  <div className="border-t border-white/[0.06] pt-2">
+                    <p className="mb-2 font-semibold text-slate-400">Event history</p>
+                    {(eventByJob.get(job.id) || []).length ? (eventByJob.get(job.id) || []).map((event) => <p key={event.id} className="mb-2">{new Date(event.created_at).toLocaleString()} · {event.event_type.replaceAll("_", " ")} · {event.summary}</p>) : <p>No event records returned.</p>}
+                  </div>
+                </div>
+              </details>
             </div>
           </article>)
         }
