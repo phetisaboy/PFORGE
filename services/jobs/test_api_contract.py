@@ -1,7 +1,7 @@
 import unittest
 from pydantic import ValidationError
 
-from services.jobs.api import JobCreate, MAX_INPUT_BYTES, serialized_input_size
+from services.jobs.api import DispatchEnvelope, JobCreate, MAX_INPUT_BYTES, serialized_input_size
 
 WORKSPACE = "00000000-0000-4000-8000-000000000001"
 ENGAGEMENT = "00000000-0000-4000-8000-000000000002"
@@ -18,6 +18,16 @@ class JobRequestContractTests(unittest.TestCase):
                     input={"label": "local fixture"},
                 )
                 self.assertEqual(request.job_type, job_type)
+
+    def test_domain_review_is_accepted_by_signed_dispatch_contract(self):
+        request = DispatchEnvelope(
+            job_id="00000000-0000-4000-8000-000000000003",
+            workspace_id=WORKSPACE,
+            engagement_id=ENGAGEMENT,
+            job_type="domain_review",
+            input={"engine_id": "web", "artifact": {"headers": {}}},
+        )
+        self.assertEqual(request.job_type, "domain_review")
 
     def test_unknown_job_type_is_rejected(self):
         with self.assertRaises(ValidationError):
