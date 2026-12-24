@@ -16,6 +16,7 @@ from collections.abc import Mapping
 _HEX_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _KEY_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9._:-]{16,128}$")
+_METHOD = re.compile(r"^[A-Z]{1,16}$")
 
 
 class AuthenticationError(ValueError):
@@ -32,7 +33,7 @@ def _validate_fields(
 ) -> None:
     if not _KEY_ID.fullmatch(key_id):
         raise AuthenticationError("Invalid key identifier")
-    if not method or method != method.upper() or not method.isalpha():
+    if not isinstance(method, str) or not _METHOD.fullmatch(method):
         raise AuthenticationError("Invalid HTTP method")
     if (
         not path.startswith("/")
