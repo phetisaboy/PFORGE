@@ -134,8 +134,7 @@ export async function POST(request: NextRequest) {
           existing.job_type === jobType &&
           stableJson(existing.input_metadata) === stableJson(inputMetadata);
         if (!sameRequest) return fail("This idempotencyKey was already used for a different job request.", 409);
-        const { input_metadata: _inputMetadata, ...publicJob } = existing;
-        return NextResponse.json({ job: publicJob, alreadySubmitted: true }, { headers: PRIVATE_HEADERS });
+        return NextResponse.json({ job: existing, alreadySubmitted: true }, { headers: PRIVATE_HEADERS });
       }
     }
     if (error.code === "42501") return fail("You do not have permission to submit jobs in this workspace.", 403);
