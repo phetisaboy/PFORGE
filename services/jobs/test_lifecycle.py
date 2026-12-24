@@ -1,6 +1,6 @@
 import unittest
 
-from lifecycle import State, transition
+from services.jobs.lifecycle import State, transition
 
 
 class LifecycleTests(unittest.TestCase):
