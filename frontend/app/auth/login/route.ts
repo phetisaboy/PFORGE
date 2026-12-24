@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   const pendingCookies: Array<{
     name: string;
     value: string;
-    options?: Record<string, unknown>;
+    options?: unknown;
   }> = [];
 
   const supabase = createServerClient(supabaseUrl, supabaseKey, {
