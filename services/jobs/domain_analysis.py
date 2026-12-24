@@ -154,7 +154,21 @@ def analyze_network(data: dict[str, Any]) -> dict[str, Any]:
             findings.append(_finding("network_broad_source_allow", "review", "A supplied firewall rule allows traffic from a broad any-source range.", f"rule index {index}"))
         if direction == "inbound" and action in {"allow", "accept", "permit"} and rule.get("public") is True:
             findings.append(_finding("network_public_inbound_allow", "review", "A supplied rule is marked as public inbound access.", f"rule index {index}"))
-    return _result("network", findings, ["Firewall semantics vary by platform; confirm rule interpretation in its source system."])
+    services = document.get("services", [])
+    if not isinstance(services, list) or len(services) > 2000:
+        raise AnalysisInputError("services must be an array of at most 2000 entries")
+    for index, service in enumerate(services):
+        if not isinstance(service, dict):
+            continue
+        name = str(service.get("name", service.get("service", ""))).lower()
+        protocol = str(service.get("protocol", "")).lower()
+        public = service.get("public") is True or str(service.get("exposure", "")).lower() in {"public", "internet"}
+        port = service.get("port")
+        if public and (name in {"telnet", "ftp", "rsh", "rlogin"} or protocol in {"telnet", "ftp"}):
+            findings.append(_finding("network_public_legacy_service", "high", "A supplied inventory marks a legacy cleartext service as publicly exposed.", f"service index {index}"))
+        if public and port in {22, 3389, 5900, 5985, 5986}:
+            findings.append(_finding("network_public_management_service", "review", "A supplied inventory marks a remote-management service as publicly exposed.", f"service index {index}; port {port}"))
+    return _result("network", findings, ["Firewall and service-inventory semantics vary by platform; confirm interpretation in the source system."])
 
 
 def analyze_cloud(data: dict[str, Any]) -> dict[str, Any]:
