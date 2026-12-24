@@ -38,7 +38,39 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Workspace audit history could not be loaded. Apply the latest audit migration first." }, { status: 500 });
   }
 
-  const actorIds = Array.from(new Set((data ?? []).map((entry) => entry.actor_user_id).filter((id): id is string => typeof id === "string")));
+  const { data: reviewEvents, error: reviewEventsError } = await supabase
+    .from("assessment_review_events")
+    .select("id, actor_user_id, event_type, input_count, result_count, engine_version, created_at")
+    .eq("workspace_id", workspaceId)
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (reviewEventsError) {
+    return NextResponse.json({ error: "Assessment review audit history could not be loaded. Apply migration 202612190014 first." }, { status: 503 });
+  }
+
+  const auditEntries = [
+    ...(data ?? []).map((entry) => ({
+      id: String(entry.id),
+      actor_user_id: entry.actor_user_id,
+      action: entry.action,
+      entity_type: entry.entity_type,
+      entity_id: entry.entity_id,
+      summary: entry.summary,
+      created_at: entry.created_at,
+    })),
+    ...(reviewEvents ?? []).map((entry) => ({
+      id: entry.id,
+      actor_user_id: entry.actor_user_id,
+      action: entry.event_type,
+      entity_type: "assessment_review",
+      entity_id: entry.id,
+      summary: `Recorded ${entry.input_count} input(s) and ${entry.result_count} result(s) · ${entry.engine_version}`,
+      created_at: entry.created_at,
+    })),
+  ].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 100);
+
+  const actorIds = Array.from(new Set(auditEntries.map((entry) => entry.actor_user_id).filter((id): id is string => typeof id === "string")));
   const { data: profiles, error: profilesError } = actorIds.length
     ? await supabase.from("profiles").select("id, display_name").in("id", actorIds)
     : { data: [], error: null };
@@ -49,7 +81,7 @@ export async function GET(request: NextRequest) {
 
   const names = new Map((profiles ?? []).map((profile) => [profile.id, profile.display_name]));
   return NextResponse.json({
-    logs: (data ?? []).map((entry) => ({
+    logs: auditEntries.map((entry) => ({
       id: entry.id,
       actor: entry.actor_user_id ? names.get(entry.actor_user_id) || "Workspace user" : "System or unavailable user",
       action: entry.action,

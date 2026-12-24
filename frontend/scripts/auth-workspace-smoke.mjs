@@ -139,6 +139,28 @@ try {
   );
 
   await check(
+    "Static source review API rejects unauthenticated requests",
+    fetch(`${origin}/api/pentest-agent/source-review`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
+    "SARIF import API rejects unauthenticated requests",
+    fetch(`${origin}/api/pentest-agent/sarif-import`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+      redirect: "manual",
+    }),
+    401,
+  );
+
+  await check(
     "Workspace API rejects unauthenticated requests",
     fetch(`${origin}/api/workspaces`, { redirect: "manual" }),
     401,

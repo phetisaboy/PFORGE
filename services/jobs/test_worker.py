@@ -1,0 +1,128 @@
+import json
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+from pathlib import Path
+
+from services.jobs.store import JobStore
+from services.jobs.worker import report_result_to_supabase, run_once
+from services.jobs.service_auth import ReplayStore, verify_request
+
+WORKSPACE = "00000000-0000-4000-8000-000000000001"
+ENGAGEMENT = "00000000-0000-4000-8000-000000000002"
+
+
+class WorkerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.store = JobStore(Path(self.temp.name) / "jobs.sqlite3")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_worker_processes_only_queued_approved_jobs(self):
+        self.store.create_job(workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+                              job_type="report_generation", input_data={"findings": []})
+        self.assertFalse(run_once(self.store))
+        job = self.store.approve_job_for_test_only(self.store.list_jobs(WORKSPACE)[0]["id"])
+        self.assertEqual(job["state"], "queued")
+        self.assertTrue(run_once(self.store))
+        completed = self.store.get_job(job["id"])
+        self.assertEqual(completed["state"], "succeeded")
+        self.assertEqual(completed["result"]["finding_count"], 0)
+
+    def test_worker_executes_domain_review_job_offline(self):
+        job = self.store.create_job(
+            workspace_id=WORKSPACE,
+            engagement_id=ENGAGEMENT,
+            job_type="domain_review",
+            input_data={
+                "engine_id": "web",
+                "artifact": {"headers": {"content-security-policy": "default-src *"}},
+            },
+        )
+        self.store.approve_job_for_test_only(job["id"])
+        self.assertTrue(run_once(self.store))
+        completed = self.store.get_job(job["id"])
+        self.assertEqual(completed["state"], "succeeded")
+        self.assertEqual(completed["result"]["engine"], "web")
+        self.assertFalse(completed["result"]["validated"])
+        self.assertIn(
+            "web_missing_hsts",
+            {item["rule_id"] for item in completed["result"]["findings"]},
+        )
+
+    def test_result_callback_is_signed_and_uses_fixed_local_endpoint(self):
+        secret = "a" * 64
+        captured = {}
+
+        class Response:
+            status = 202
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+
+        class Opener:
+            def open(self, request, timeout):
+                captured["request"] = request
+                captured["timeout"] = timeout
+                return Response()
+
+        with tempfile.TemporaryDirectory() as temp:
+            env = {
+                "PFORGE_RESULT_CALLBACK_URL": "http://127.0.0.1:3000/api/internal/assessment-jobs/result",
+                "PFORGE_SERVICE_HMAC_KEY_ID": "local-dev",
+                "PFORGE_SERVICE_HMAC_KEY": secret,
+            }
+            job = {
+                "id": "00000000-0000-4000-8000-000000000099",
+                "workspace_id": WORKSPACE,
+                "state": "succeeded",
+                "result": {"finding_count": 0},
+                "error_code": None,
+            }
+            with patch.dict(os.environ, env, clear=False), patch(
+                "services.jobs.worker.urllib.request.build_opener", return_value=Opener()
+            ):
+                self.assertTrue(report_result_to_supabase(job))
+            request = captured["request"]
+            body = request.data
+            verify_request(
+                bytes.fromhex(secret),
+                key_id=request.get_header("X-pforge-key-id"),
+                method="POST",
+                path="/api/internal/assessment-jobs/result",
+                timestamp=int(request.get_header("X-pforge-timestamp")),
+                request_id=request.get_header("X-pforge-request-id"),
+                content_type=request.get_header("Content-type"),
+                body=body,
+                signature=request.get_header("X-pforge-signature"),
+                replay_store=ReplayStore(Path(temp) / "replay.sqlite3"),
+            )
+            self.assertEqual(json.loads(body)["job_id"], job["id"])
+            self.assertEqual(captured["timeout"], 5)
+
+    def test_result_callback_rejects_non_loopback_url(self):
+        with patch.dict(os.environ, {
+            "PFORGE_RESULT_CALLBACK_URL": "http://example.com/api/internal/assessment-jobs/result",
+            "PFORGE_SERVICE_HMAC_KEY_ID": "local-dev",
+            "PFORGE_SERVICE_HMAC_KEY": "a" * 64,
+        }, clear=False):
+            with self.assertRaisesRegex(ValueError, "fixed local Next.js endpoint"):
+                report_result_to_supabase({
+                    "id": "job", "workspace_id": WORKSPACE, "state": "succeeded",
+                    "result": {}, "error_code": None,
+                })
+
+    def test_worker_records_bounded_failure_code(self):
+        job = self.store.create_job(workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+                                    job_type="document_review", input_data={})
+        self.store.approve_job_for_test_only(job["id"])
+        self.assertTrue(run_once(self.store))
+        completed = self.store.get_job(job["id"])
+        self.assertEqual(completed["state"], "failed")
+        self.assertEqual(completed["error_code"], "INVALID_MODULE_INPUT")
+
+
+if __name__ == "__main__":
+    unittest.main()

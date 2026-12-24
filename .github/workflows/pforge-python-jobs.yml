@@ -1,0 +1,31 @@
+name: PFORGE Python Job Service
+
+on:
+  push:
+    branches:
+      - feature/pforge-job-service
+  pull_request:
+    branches:
+      - main
+      - feature/**
+
+permissions:
+  contents: read
+
+jobs:
+  job-service-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install job service dependencies
+        run: python -m pip install -r services/jobs/requirements.txt
+
+      - name: Run lifecycle and persistence tests
+        run: python -m unittest discover -s . -p "test_*.py" -v

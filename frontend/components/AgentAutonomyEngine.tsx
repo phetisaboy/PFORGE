@@ -229,7 +229,6 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
   }, [saved, storageKey, loaded]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  /* eslint-disable react-hooks/set-state-in-effect -- Restore workspace-scoped agent run history after local state is hydrated. */
   useEffect(() => {
     if (!loaded || !workspaceId || engagementId === "unknown-engagement") return;
     let cancelled = false;
@@ -350,8 +349,6 @@ export default function AgentAutonomyEngine({ engagement, workspaceId, canRun }:
     void loadRunHistory();
     return () => { cancelled = true; };
   }, [loaded, workspaceId, engagementId]);
-  /* eslint-enable react-hooks/set-state-in-effect */
-
   const name = asText(record.name, "Untitled engagement");
   const organization = asText(record.organization || record.programmeName, "Organization not provided");
   const engagementType = asText(record.engagementType, "Assessment");

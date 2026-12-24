@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useWorkspaceEngagements } from "@/lib/useWorkspaceEngagements";
 import IntegrationsWorkspace from "@/components/IntegrationsWorkspace";
+import SupplyChainWorkspace from "@/components/SupplyChainWorkspace";
 
 type WorkspaceRecord = {
   id: string;
@@ -24,6 +25,11 @@ type Finding = {
   createdAt?: string;
   engagement_id?: string;
   source_type?: string;
+  confidence?: number | null;
+  category?: string;
+  affected_asset?: string;
+  remediation?: string;
+  updated_at?: string;
 };
 
 const RECORD_PREFIX = "pforge-module-records-v1-";
@@ -172,165 +178,173 @@ function EmptyState({
 }
 
 function IssuesWorkspace() {
-  const {
-    workspaces,
-    workspaceId,
-    setWorkspaceId,
-    engagements,
-    mode,
-    loaded,
-    error,
-  } = useWorkspaceEngagements();
+  const { workspaces, workspaceId, setWorkspaceId, engagements, mode, loaded, error } = useWorkspaceEngagements();
   const [query, setQuery] = useState("");
   const [severity, setSeverity] = useState("all");
+  const [status, setStatus] = useState("all");
   const [normalizedFindings, setNormalizedFindings] = useState<Finding[]>([]);
   const [normalizedError, setNormalizedError] = useState("");
+  const [savingId, setSavingId] = useState("");
+  const [notice, setNotice] = useState("");
+  const [actionError, setActionError] = useState("");
+
+  async function loadNormalizedFindings() {
+    if (mode !== "cloud" || !workspaceId) { setNormalizedFindings([]); return; }
+    try {
+      const response = await fetch("/api/engagement-findings?workspaceId=" + encodeURIComponent(workspaceId), { cache: "no-store" });
+      const result = await response.json() as { error?: string; findings?: Finding[] };
+      if (!response.ok) throw new Error(result.error || "Normalized findings could not be loaded.");
+      setNormalizedFindings(Array.isArray(result.findings) ? result.findings : []);
+      setNormalizedError("");
+    } catch (cause) {
+      setNormalizedError(cause instanceof Error ? cause.message : "Normalized findings could not be loaded.");
+    }
+  }
 
   useEffect(() => {
-    if (mode !== "cloud" || !workspaceId) return;
     let cancelled = false;
-    async function loadNormalizedFindings() {
+    async function load() {
+      if (mode !== "cloud" || !workspaceId) { if (!cancelled) setNormalizedFindings([]); return; }
       try {
         const response = await fetch("/api/engagement-findings?workspaceId=" + encodeURIComponent(workspaceId), { cache: "no-store" });
         const result = await response.json() as { error?: string; findings?: Finding[] };
         if (!response.ok) throw new Error(result.error || "Normalized findings could not be loaded.");
-        if (!cancelled) {
-          setNormalizedFindings(Array.isArray(result.findings) ? result.findings : []);
-          setNormalizedError("");
-        }
+        if (!cancelled) { setNormalizedFindings(Array.isArray(result.findings) ? result.findings : []); setNormalizedError(""); }
       } catch (cause) {
         if (!cancelled) setNormalizedError(cause instanceof Error ? cause.message : "Normalized findings could not be loaded.");
       }
     }
-    void loadNormalizedFindings();
+    void load();
     return () => { cancelled = true; };
   }, [workspaceId, mode]);
 
+  async function updateFinding(item: Finding & { id: string }, updates: { status?: string; severity?: string }) {
+    if (mode !== "cloud" || !workspaceId) return;
+    setSavingId(item.id); setActionError(""); setNotice("");
+    try {
+      const response = await fetch("/api/engagement-findings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id, workspaceId, ...updates }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Finding could not be updated.");
+      setNotice("Finding updated.");
+      await loadNormalizedFindings();
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Finding could not be updated.");
+    } finally { setSavingId(""); }
+  }
+
   const findings = useMemo(() => {
     const legacy = engagements.flatMap((record) => {
-    const rawFindings = record.data?.findings;
-    if (!Array.isArray(rawFindings)) return [];
-
+      const rawFindings = record.data?.findings;
+      if (!Array.isArray(rawFindings)) return [];
       return rawFindings
-        .filter((value): value is Finding =>
-          !!value && typeof value === "object" && !Array.isArray(value)
-        )
-        .map((finding) => ({
-          ...finding,
-          engagementName: record.name || "Unnamed engagement",
-        }));
+        .filter((value): value is Finding => !!value && typeof value === "object" && !Array.isArray(value))
+        .map((finding) => ({ ...finding, engagementName: record.name || "Unnamed engagement", isNormalized: false }));
     });
     const normalized = mode === "cloud" ? normalizedFindings.map((finding) => ({
       ...finding,
       engagementName: engagements.find((record) => record.id === finding.engagement_id)?.name || "Workspace engagement",
+      isNormalized: true,
     })) : [];
     return [...normalized, ...legacy];
   }, [engagements, normalizedFindings, mode]);
 
   const filtered = useMemo(() => findings.filter((item) => {
-    const searchable =
-      `${item.title || item.name || ""} ${item.description || ""} ${item.engagementName || ""}`.toLowerCase();
+    const searchable = (item.title || item.name || "") + " " + (item.description || "") + " " +
+      (item.engagementName || "") + " " + (item.category || "") + " " + (item.affected_asset || "");
+    return (!query || searchable.toLowerCase().includes(query.toLowerCase())) &&
+      (severity === "all" || (item.severity || "").toLowerCase() === severity) &&
+      (status === "all" || (item.status || "unverified").toLowerCase() === status);
+  }), [findings, query, severity, status]);
 
-    return (
-      (!query || searchable.includes(query.toLowerCase())) &&
-      (severity === "all" ||
-        (item.severity || "").toLowerCase() === severity)
-    );
-  }), [findings, query, severity]);
-
-  const levels = ["Critical", "High", "Medium", "Low"];
+  const levels = ["critical", "high", "medium", "low", "informational"];
+  const statuses = ["draft", "needs_review", "confirmed", "accepted_risk", "false_positive", "resolved", "reopened"];
+  const countFor = (value: string) => findings.filter((item) => (item.severity || "").toLowerCase() === value).length;
 
   return (
     <div className="space-y-5">
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-semibold text-white">Workspace findings</h2>
-            <p className="mt-1 text-sm text-slate-400">
-              Findings include normalized workspace records and older engagement notes.
-            </p>
+            <h2 className="font-semibold text-white">Issues &amp; findings</h2>
+            <p className="mt-1 text-sm text-slate-400">Triage workspace findings, review provenance and track human validation. Imported and AI-assisted records are not automatically verified.</p>
           </div>
-          <div className="flex items-center gap-2">
-            {workspaces.length > 1 && (
-              <select
-                aria-label="Select workspace"
-                value={workspaceId}
-                onChange={(event) => setWorkspaceId(event.target.value)}
-                className="max-w-48 rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-xs text-slate-300"
-              >
-                {workspaces.map((workspace) => (
-                  <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
-                ))}
-              </select>
-            )}
-            <span className={`rounded-full border px-3 py-1 text-xs ${
-              mode === "cloud"
-                ? "border-emerald-500/20 bg-emerald-500/[0.07] text-emerald-300"
-                : "border-amber-500/20 bg-amber-500/[0.07] text-amber-300"
-            }`}>
-              {mode === "cloud" ? "Cloud workspace" : mode === "local" ? "Browser only" : "Connecting"}
-            </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {workspaces.length > 1 && <select aria-label="Select workspace" value={workspaceId} onChange={(event) => setWorkspaceId(event.target.value)} className="max-w-48 rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-xs text-slate-300">{workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}</select>}
+            <span className={"rounded-full border px-3 py-1 text-xs " + (mode === "cloud" ? "border-emerald-500/20 bg-emerald-500/[0.07] text-emerald-300" : "border-amber-500/20 bg-amber-500/[0.07] text-amber-300")}>{mode === "cloud" ? "Cloud workspace" : mode === "local" ? "Browser only" : "Connecting"}</span>
+            {mode === "cloud" && <button type="button" onClick={() => void loadNormalizedFindings()} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/5">Refresh</button>}
           </div>
         </div>
         {error && <p role="status" className="mt-3 text-xs text-amber-300">{error}</p>}
-        {normalizedError && <p role="status" className="mt-2 text-xs text-amber-300">{normalizedError}</p>}
+        {normalizedError && <p role="alert" className="mt-2 text-xs text-amber-300">{normalizedError}</p>}
+        {actionError && <p role="alert" className="mt-2 text-xs text-rose-300">{actionError}</p>}
+        {notice && <p role="status" className="mt-2 text-xs text-emerald-300">{notice}</p>}
       </Panel>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {levels.map((level) => (
-          <Panel key={level}>
-            <p className="text-xs uppercase tracking-wider text-slate-500">{level}</p>
-            <p className="mt-2 text-3xl font-semibold text-white">
-              {findings.filter((item) =>
-                (item.severity || "").toLowerCase() === level.toLowerCase()
-              ).length}
-            </p>
-          </Panel>
-        ))}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {levels.map((level) => <Panel key={level}><p className="text-xs uppercase tracking-wider text-slate-500">{level}</p><p className="mt-2 text-3xl font-semibold text-white">{countFor(level)}</p></Panel>)}
       </div>
 
       <Panel>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search findings..."
-            className="min-h-11 flex-1 rounded-lg border border-white/10 bg-slate-950 px-4 text-sm text-white outline-none focus:border-neutral-400/50"
-          />
-          <select
-            value={severity}
-            onChange={(event) => setSeverity(event.target.value)}
-            className="min-h-11 rounded-lg border border-white/10 bg-slate-950 px-3 text-sm text-slate-300"
-          >
+        <div className="grid gap-3 md:grid-cols-[1fr_190px_190px]">
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search title, description, asset or category..." className="min-h-11 rounded-lg border border-white/10 bg-slate-950 px-4 text-sm text-white outline-none focus:border-neutral-400/50" />
+          <select aria-label="Filter by severity" value={severity} onChange={(event) => setSeverity(event.target.value)} className="min-h-11 rounded-lg border border-white/10 bg-slate-950 px-3 text-sm text-slate-300">
             <option value="all">All severities</option>
-            {levels.map((level) => (
-              <option key={level} value={level.toLowerCase()}>{level}</option>
-            ))}
+            {levels.map((level) => <option key={level} value={level}>{level[0].toUpperCase() + level.slice(1)}</option>)}
+          </select>
+          <select aria-label="Filter by status" value={status} onChange={(event) => setStatus(event.target.value)} className="min-h-11 rounded-lg border border-white/10 bg-slate-950 px-3 text-sm text-slate-300">
+            <option value="all">All statuses</option>
+            {statuses.map((value) => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}
+            <option value="unverified">Unverified legacy records</option>
           </select>
         </div>
 
-        {!loaded ? (
-          <p className="py-8 text-center text-sm text-slate-400">Loading workspace findings...</p>
-        ) : filtered.length === 0 ? (
-          <EmptyState
-            title="No findings available"
-            description="Findings recorded in your selected workspace engagements will appear here. PFORGE does not invent or independently verify vulnerabilities."
-          />
+        {!loaded ? <p className="py-8 text-center text-sm text-slate-400">Loading workspace findings...</p> : filtered.length === 0 ? (
+          <EmptyState title="No matching findings" description="Try changing your filters or record findings in an engagement. PFORGE does not invent or independently verify vulnerabilities." />
         ) : (
-          <div className="mt-5 divide-y divide-white/[0.07]">
-            {filtered.map((item, index) => (
-              <div key={item.id || `${item.title || item.name}-${index}`} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="font-medium text-white">{item.title || item.name || "Untitled finding"}</p>
-                  <p className="mt-1 text-sm text-slate-400">{item.description || "No description supplied."}</p>
-                  <p className="mt-1 text-xs text-slate-500">Engagement: {item.engagementName || "Unspecified"}</p>
-                </div>
-                <div className="flex gap-2 text-xs text-slate-300">
-                  <span className="rounded-full border border-white/10 px-3 py-1">{item.severity || "Unclassified"}</span>
-                  <span className="rounded-full border border-white/10 px-3 py-1">{item.status || "Unverified"}</span>
-                </div>
-              </div>
-            ))}
+          <div className="mt-5 space-y-3">
+            {filtered.map((item, index) => {
+              const normalized = Boolean((item as Finding & { isNormalized?: boolean }).isNormalized);
+              const itemId = item.id || "";
+              return (
+                <article key={itemId || (item.title || item.name || "finding") + "-" + index} className="rounded-xl border border-white/[0.08] bg-slate-900/45 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-semibold text-white">{item.title || item.name || "Untitled finding"}</h3>
+                      <p className="mt-1 text-sm leading-6 text-slate-400">{item.description || "No description supplied."}</p>
+                      <p className="mt-2 text-xs text-slate-500">Engagement: {item.engagementName || "Unspecified"} · {normalized ? "Normalized record" : "Legacy engagement note"}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-full border border-white/10 px-3 py-1 text-slate-300">{item.severity || "Unclassified"}</span><span className="rounded-full border border-white/10 px-3 py-1 text-slate-300">{(item.status || "unverified").replaceAll("_", " ")}</span></div>
+                  </div>
+                  <div className="mt-3 grid gap-2 text-xs text-slate-400 sm:grid-cols-2 lg:grid-cols-4">
+                    <p><span className="text-slate-500">Category:</span> {item.category || "Not classified"}</p>
+                    <p><span className="text-slate-500">Affected asset:</span> {item.affected_asset || "Not specified"}</p>
+                    <p><span className="text-slate-500">Confidence:</span> {typeof item.confidence === "number" ? Math.round(item.confidence * 100) + "%" : "Not provided"}</p>
+                    <p><span className="text-slate-500">Source:</span> {(item.source_type || "legacy").replaceAll("_", " ")}</p>
+                  </div>
+                  {item.remediation && <p className="mt-3 rounded-lg border border-white/[0.06] bg-black/10 p-3 text-xs leading-5 text-slate-400"><span className="font-semibold text-slate-300">Suggested remediation:</span> {item.remediation}</p>}
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
+                    <p className="text-[11px] text-slate-500">{normalized && item.updated_at ? "Updated " + new Date(item.updated_at).toLocaleString() : "Historical record"} · Human validation required</p>
+                    {normalized && itemId && <div className="flex flex-wrap items-center gap-2">
+                      <label className="text-xs text-slate-500">Triage status
+                        <select aria-label={"Triage status for " + (item.title || "finding")} disabled={savingId === itemId} value={item.status || "draft"} onChange={(event) => void updateFinding(item as Finding & { id: string }, { status: event.target.value })} className="ml-2 rounded-lg border border-white/10 bg-slate-950 px-2 py-2 text-xs text-slate-200">
+                          {statuses.map((value) => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}
+                        </select>
+                      </label>
+                      <label className="text-xs text-slate-500">Severity
+                        <select aria-label={"Severity for " + (item.title || "finding")} disabled={savingId === itemId} value={item.severity || "informational"} onChange={(event) => void updateFinding(item as Finding & { id: string }, { severity: event.target.value })} className="ml-2 rounded-lg border border-white/10 bg-slate-950 px-2 py-2 text-xs text-slate-200">
+                          {levels.map((value) => <option key={value} value={value}>{value}</option>)}
+                        </select>
+                      </label>
+                      {savingId === itemId && <span className="text-xs text-slate-500">Saving...</span>}
+                    </div>}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </Panel>
@@ -1119,9 +1133,10 @@ export default function ModulesPage() {
       {view === "issues" && <IssuesWorkspace />}
       {view === "pr-reviews" && <PRReviewsWorkspace />}
       {view === "integrations" && <IntegrationsWorkspace />}
+      {view === "supply-chain" && <SupplyChainWorkspace />}
       {view === "onboarding" && <OnboardingWorkspace />}
       {view === "api" && <ApiWorkspace />}
-      {genericViews.includes(view) && view !== "pr-reviews" && view !== "integrations" && (
+      {genericViews.includes(view) && view !== "pr-reviews" && view !== "integrations" && view !== "supply-chain" && (
         <RecordsWorkspace key={view} view={view} />
       )}
 
