@@ -75,6 +75,7 @@ function CtfChallengeContent() {
     setNow(Date.now());
     setHydrated(true);
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (!hydrated) return;
