@@ -4,7 +4,7 @@ from pathlib import Path
 
 class AssessmentResultProjectionMigrationTests(unittest.TestCase):
     def test_result_projection_creates_review_findings_and_evidence(self):
-        migration = Path(__file__).parent.parent / "frontend" / "supabase" / "migrations" / "202612240007_project_assessment_results_to_findings.sql"
+        migration = Path(__file__).resolve().parents[2] / "frontend" / "supabase" / "migrations" / "202612240007_project_assessment_results_to_findings.sql"
         sql = migration.read_text(encoding="utf-8").lower()
         self.assertIn("insert into public.engagement_findings", sql)
         self.assertIn("insert into public.engagement_evidence", sql)
