@@ -61,3 +61,10 @@ job API. The current API remains loopback-only and unauthenticated. The SQLite
 replay store is a local test/development implementation, not a shared multi-instance
 production replay database. A valid service signature would still need to be
 followed by an authoritative job lookup and workspace/approval validation.
+
+
+The isolated authentication primitives also expose a keyring verifier that selects
+a configured secret by key ID and rejects unknown IDs. This supports testing a
+rotation window where both current and previous keys are temporarily configured.
+It does not provision, store, rotate, or revoke real secrets; those responsibilities
+belong to a reviewed server-side secret-management integration.
