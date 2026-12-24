@@ -24,7 +24,7 @@ Generate a local-only random HMAC key (64 hexadecimal characters or more) and co
     $env:PFORGE_JOB_SERVICE_URL = "http://127.0.0.1:8010"
     $env:PFORGE_RESULT_CALLBACK_URL = "http://127.0.0.1:3000/api/internal/assessment-jobs/result"
 
-Configure the same HMAC key ID and hex key in the Next.js server environment, plus `SUPABASE_SERVICE_ROLE_KEY` as a server-only secret. Never prefix the service-role key with `NEXT_PUBLIC_`, put it in browser code, or commit it. The callback uses that key only to invoke the narrowly scoped `record_assessment_job_result` RPC. Apply migration `202612240005_assessment_job_result_callback.sql` before enabling result callbacks.
+Configure the same HMAC key ID and hex key in the Next.js server environment, plus `SUPABASE_SERVICE_ROLE_KEY` as a server-only secret. Never prefix the service-role key with `NEXT_PUBLIC_`, put it in browser code, or commit it. The callback uses that key only to invoke the narrowly scoped `record_assessment_job_result` RPC. Apply migrations `202612240005_assessment_job_result_callback.sql` and `202612240007_project_assessment_results_to_findings.sql` in order before enabling result callbacks that should create finding/evidence records. Migration 005 establishes the service-role-only callback; migration 007 replaces its function with the idempotent result projection. Apply the preceding assessment-job migrations first.
 
 Start the API in one terminal:
 
