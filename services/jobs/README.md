@@ -33,7 +33,7 @@ Example request body:
 
 ## Security boundary
 
-This is a local development adapter only. It has no authentication or Supabase RLS integration, so it must remain bound to loopback (127.0.0.1) and must not be exposed to a LAN, public network, or production. Workspace and engagement UUIDs are identifiers supplied by the caller, not verified authorization. Do not put secrets or sensitive evidence in job input.
+This is a local development adapter only. It has no authentication or Supabase RLS integration, so it must remain bound to loopback (127.0.0.1) and must not be exposed to a LAN, public network, or production. The API also rejects requests whose direct ASGI peer address is not a loopback IP. This is defense-in-depth, not a substitute for binding the server to 127.0.0.1; do not place it behind a public reverse proxy. Workspace and engagement UUIDs are identifiers supplied by the caller, not verified authorization. Do not put secrets or sensitive evidence in job input.
 
 Production integration must authenticate the user through the existing Next.js/Supabase session, verify workspace membership and engagement ownership server-side, and persist jobs/events through the existing Supabase workspace model and RLS. This adapter does not perform scans, contact targets, execute commands, approve jobs, or run background workers. Those capabilities are not implied by a job state.
 
