@@ -9,7 +9,7 @@ ENGAGEMENT = "00000000-0000-4000-8000-000000000002"
 
 class JobRequestContractTests(unittest.TestCase):
     def test_supported_non_executing_job_types_are_accepted(self):
-        for job_type in ("document_review", "sarif_import", "report_generation"):
+        for job_type in ("document_review", "sarif_import", "report_generation", "domain_review"):
             with self.subTest(job_type=job_type):
                 request = JobCreate(
                     workspace_id=WORKSPACE,
