@@ -196,9 +196,9 @@ export default function AssessmentJobQueue() {
       ) : null}
       <label className="block text-[10px] text-slate-400">Module input (JSON)
         <textarea value={moduleInput} onChange={(event) => setModuleInput(event.target.value)} rows={5} spellCheck={false} className="mt-2 w-full rounded-lg border border-white/10 bg-[#080f20] p-3 font-mono text-[11px] text-slate-200" placeholder='{"source_text":"...","language":"python"}' />
-        <span className="mt-1 block text-[9px] text-slate-600">Domain review: {"engine_id":"web","artifact":{"headers":{}}} (engine_id: web, api, network, cloud, source, dependency, container, infrastructure). Document review: source_text + optional language. SARIF: sarif object or JSON string. Report: title + findings array. Maximum input size is 64 KiB.</span>
+        <span className="mt-1 block text-[9px] text-slate-600">Domain review: provide engine_id and artifact fields; engine_id may be web, api, network, cloud, source, dependency, container, or infrastructure. Document review: source_text + optional language. SARIF: sarif object or JSON string. Report: title + findings array. Maximum input size is 64 KiB.</span>
       </label>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {JOB_TYPES.map((item) => <div key={item.value} className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
           <h3 className="text-xs font-semibold text-slate-200">{item.label}</h3>
           <p className="mt-2 min-h-10 text-[10px] leading-5 text-slate-500">{item.detail}</p>
