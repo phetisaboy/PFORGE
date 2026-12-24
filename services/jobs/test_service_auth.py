@@ -98,7 +98,7 @@ class ServiceAuthTests(unittest.TestCase):
             )
 
     def test_content_type_rejects_control_characters(self):
-        for content_type in ("application/json\\t", "application/json\\x00"):
+        for content_type in ("application/json\t", "application/json\x00"):
             with self.subTest(content_type=content_type):
                 with self.assertRaises(AuthenticationError):
                     sign_request(SECRET, **{**BASE, "content_type": content_type})
