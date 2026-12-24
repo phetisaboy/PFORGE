@@ -20,7 +20,7 @@ begin
     raise exception 'Authentication required.' using errcode = '42501';
   end if;
 
-  if approval_decision not in ('approved', 'rejected') then
+  if approval_decision is null or approval_decision not in ('approved', 'rejected') then
     raise exception 'Approval decision must be approved or rejected.'
       using errcode = '22023';
   end if;
