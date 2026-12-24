@@ -11,7 +11,6 @@ import re
 import sqlite3
 import time
 from pathlib import Path
-from typing import Callable
 
 _HEX_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _KEY_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
@@ -34,9 +33,14 @@ def _validate_fields(
         raise AuthenticationError("Invalid key identifier")
     if not method or method != method.upper() or not method.isalpha():
         raise AuthenticationError("Invalid HTTP method")
-    if not path.startswith("/") or "?" in path or "#" in path:
-        raise AuthenticationError("Path must be an origin-form path without query or fragment")
-    if not isinstance(timestamp, int) or timestamp < 0:
+    if (
+        not path.startswith("/")
+        or "?" in path
+        or "#" in path
+        or any(ord(char) < 33 or ord(char) > 126 for char in path)
+    ):
+        raise AuthenticationError("Path must be a visible-ASCII origin-form path without query or fragment")
+    if not isinstance(timestamp, int) or isinstance(timestamp, bool) or timestamp < 0:
         raise AuthenticationError("Invalid timestamp")
     if not _REQUEST_ID.fullmatch(request_id):
         raise AuthenticationError("Invalid request identifier")
@@ -74,8 +78,9 @@ class ReplayStore:
 
     def __init__(self, database_path: str | Path) -> None:
         self.database_path = str(database_path)
-        if self.database_path != ":memory:":
-            Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
+        if self.database_path == ":memory:":
+            raise ValueError("ReplayStore requires a file-backed database")
+        Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as connection:
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS accepted_service_requests (
@@ -109,7 +114,9 @@ def verify_request(
 ) -> None:
     """Verify signature and freshness, then atomically claim the request ID."""
     current_time = int(time.time()) if now is None else now
-    if max_age_seconds < 1 or max_age_seconds > 900:
+    if not isinstance(current_time, int) or isinstance(current_time, bool) or current_time < 0:
+        raise AuthenticationError("Invalid verification time")
+    if not isinstance(max_age_seconds, int) or isinstance(max_age_seconds, bool) or max_age_seconds < 1 or max_age_seconds > 900:
         raise AuthenticationError("Timestamp window must be between 1 and 900 seconds")
     if abs(current_time - timestamp) > max_age_seconds:
         raise AuthenticationError("Request timestamp is outside the accepted window")
