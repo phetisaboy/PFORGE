@@ -14,7 +14,7 @@ class AssessmentResultProjectionMigrationTests(unittest.TestCase):
         self.assertNotIn("'tool_verified'", sql)
 
     def test_projection_is_service_role_only_and_bounded(self):
-        migration = Path(__file__).parent.parent / "frontend" / "supabase" / "migrations" / "202612240007_project_assessment_results_to_findings.sql"
+        migration = Path(__file__).resolve().parents[2] / "frontend" / "supabase" / "migrations" / "202612240007_project_assessment_results_to_findings.sql"
         sql = migration.read_text(encoding="utf-8").lower()
         self.assertIn("to service_role", sql)
         self.assertIn("ordinal <= 200", sql)
