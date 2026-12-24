@@ -37,6 +37,7 @@ def _validate_fields(
         not path.startswith("/")
         or "?" in path
         or "#" in path
+        or "\\" in path
         or any(ord(char) < 33 or ord(char) > 126 for char in path)
     ):
         raise AuthenticationError("Path must be a visible-ASCII origin-form path without query or fragment")
