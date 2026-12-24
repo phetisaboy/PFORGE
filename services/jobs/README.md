@@ -36,3 +36,15 @@ Example request body:
 This is a local development adapter only. It has no authentication or Supabase RLS integration, so it must remain bound to loopback (127.0.0.1) and must not be exposed to a LAN, public network, or production. Workspace and engagement UUIDs are identifiers supplied by the caller, not verified authorization. Do not put secrets or sensitive evidence in job input.
 
 Production integration must authenticate the user through the existing Next.js/Supabase session, verify workspace membership and engagement ownership server-side, and persist jobs/events through the existing Supabase workspace model and RLS. This adapter does not perform scans, contact targets, execute commands, approve jobs, or run background workers. Those capabilities are not implied by a job state.
+
+
+## Security regression tests
+
+The Python test suite includes static migration-contract checks for the database
+security invariants: the job-type allowlist, engagement/workspace relationship,
+client grants, immutable submitted inputs, owner/admin approval, submitter
+self-approval prevention, and workspace-bound event records.
+
+These checks detect accidental removal of important SQL guards, but they are
+not a substitute for applying the migrations to a disposable PostgreSQL test
+database and exercising RLS with multiple authenticated workspace roles.
