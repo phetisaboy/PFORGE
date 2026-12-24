@@ -27,11 +27,12 @@ RLS allows workspace members to read jobs and events. Workspace editors
 authenticated user and must start in the approval-pending state.
 
 Authenticated clients receive no update or delete privileges on jobs and no
-write privileges on events. The database trigger records events. Approval
-decisions and worker transitions are intentionally not implemented by this
-migration; a later migration must add narrowly scoped server-side functions
-with owner/admin approval checks, state-transition enforcement, and audit
-coverage before any worker consumes a job.
+write privileges on events. The database trigger records events. A separate
+approval migration adds `decide_assessment_job_approval`, a row-locking RPC
+restricted to authenticated workspace owners/admins. It accepts only
+`approved` or `rejected`, records the deciding user and timestamp, and moves
+approved jobs to `queued` or rejected jobs to `cancelled`. Queueing is only a
+persisted state change; no worker consumes the queue yet.
 
 ## Apply order
 
@@ -51,7 +52,7 @@ Arena data.
 
 ## Next engineering gate
 
-Implement and test the owner/admin approval RPC, immutable state transitions,
-idempotent queue handoff, and workspace-scoped API access. Only approved,
+Next implement immutable state-transition enforcement, idempotent queue
+handoff, and workspace-scoped API access for the service. Only approved,
 explicitly supported non-executing jobs may be considered for a worker until
 the execution architecture receives a separate security review.
