@@ -79,7 +79,7 @@ class ServiceAuthTests(unittest.TestCase):
                     sign_request(SECRET, **{**BASE, field: value})
 
     def test_path_cannot_inject_canonical_fields(self):
-        for path in ("/jobs\\nattacker-field", "/jobs\\r\\nheader: value", "/jobs with-space"):
+        for path in ("/jobs\nattacker-field", "/jobs\r\nheader: value", "/jobs with-space", "/jobs\\path"):
             with self.subTest(path=path):
                 with self.assertRaises(AuthenticationError):
                     sign_request(SECRET, **{**BASE, "path": path})
