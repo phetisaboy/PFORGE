@@ -4,6 +4,7 @@ Authentication and Supabase RLS integration are intentionally not faked here.
 Do not expose this development adapter to a network or production environment.
 """
 from __future__ import annotations
+import json
 import os
 from typing import Any, Literal
 from uuid import UUID
@@ -37,6 +38,18 @@ app = FastAPI(
                  "Jobs remain awaiting approval; no target activity or worker execution is performed."),
 )
 store = JobStore(os.getenv("PFORGE_JOBS_DB", "pforge_jobs.sqlite3"))
+MAX_INPUT_BYTES = 64 * 1024
+
+
+def serialized_input_size(input_data: dict[str, Any]) -> int:
+    """Return the UTF-8 JSON payload size, not Python's repr() size."""
+    try:
+        encoded = json.dumps(
+            input_data, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
+    except (TypeError, ValueError, UnicodeEncodeError) as exc:
+        raise ValueError("Job input must contain valid JSON values") from exc
+    return len(encoded)
 
 def assert_local_development_environment(environ: dict[str, str] | None = None) -> None:
     """Refuse to start the SQLite adapter in recognizable production runtimes."""
@@ -65,7 +78,11 @@ def health() -> dict[str, str]:
 
 @app.post("/jobs", response_model=JobResponse, status_code=201)
 def create_job(payload: JobCreate) -> dict[str, Any]:
-    if len(str(payload.input).encode("utf-8")) > 64 * 1024:
+    try:
+        input_size = serialized_input_size(payload.input)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if input_size > MAX_INPUT_BYTES:
         raise HTTPException(status_code=413, detail="Job input exceeds 64 KiB")
     return store.create_job(
         workspace_id=str(payload.workspace_id),
