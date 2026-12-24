@@ -8,7 +8,7 @@ type Job = {
   id: string;
   workspace_id: string;
   engagement_id: string;
-  job_type: "document_review" | "sarif_import" | "report_generation";
+  job_type: "document_review" | "sarif_import" | "report_generation" | "domain_review";
   status: string;
   approval_status: string;
   created_by: string;
@@ -29,6 +29,7 @@ const JOB_TYPES = [
   { value: "document_review", label: "Document review", detail: "Queue a review of supplied assessment documents." },
   { value: "sarif_import", label: "SARIF import", detail: "Queue ingestion of a supplied SARIF results file." },
   { value: "report_generation", label: "Report generation", detail: "Queue preparation of a report from saved records." },
+  { value: "domain_review", label: "Eight-domain artifact review", detail: "Run one offline analyzer against a supplied web, API, network, cloud, source, dependency, container, or infrastructure artifact. No target contact." },
 ] as const;
 
 export default function AssessmentJobQueue() {
@@ -175,7 +176,7 @@ export default function AssessmentJobQueue() {
       <div>
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-neutral-300">PFORGE / JOB CONTROL</p>
         <h2 className="mt-1 text-lg font-semibold text-white">Assessment job queue</h2>
-        <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-400">Submit supplied artifacts for offline source-pattern review, SARIF normalization, or report generation. Approved jobs can be handed to the local Python worker. No target activity or network scanning is performed.</p>
+        <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-400">Submit supplied artifacts for offline source, SARIF, report, or eight-domain artifact review. Approved jobs can be handed to the local Python worker. No target activity or network scanning is performed.</p>
       </div>
       {error && <p role="alert" className="rounded-lg border border-rose-400/20 bg-rose-500/5 p-3 text-xs text-rose-200">{error}</p>}
       {notice && <p role="status" className="rounded-lg border border-emerald-400/20 bg-emerald-500/5 p-3 text-xs text-emerald-200">{notice}</p>}
@@ -195,7 +196,7 @@ export default function AssessmentJobQueue() {
       ) : null}
       <label className="block text-[10px] text-slate-400">Module input (JSON)
         <textarea value={moduleInput} onChange={(event) => setModuleInput(event.target.value)} rows={5} spellCheck={false} className="mt-2 w-full rounded-lg border border-white/10 bg-[#080f20] p-3 font-mono text-[11px] text-slate-200" placeholder='{"source_text":"...","language":"python"}' />
-        <span className="mt-1 block text-[9px] text-slate-600">Document review: source_text + optional language. SARIF: sarif object or JSON string. Report: title + findings array. Maximum input size is 64 KiB.</span>
+        <span className="mt-1 block text-[9px] text-slate-600">Domain review: {"engine_id":"web","artifact":{"headers":{}}} (engine_id: web, api, network, cloud, source, dependency, container, infrastructure). Document review: source_text + optional language. SARIF: sarif object or JSON string. Report: title + findings array. Maximum input size is 64 KiB.</span>
       </label>
       <div className="grid gap-3 md:grid-cols-3">
         {JOB_TYPES.map((item) => <div key={item.value} className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
