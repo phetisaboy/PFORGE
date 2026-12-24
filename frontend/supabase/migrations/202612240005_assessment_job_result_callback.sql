@@ -39,7 +39,7 @@ begin
     raise exception 'Invalid service callback identity.' using errcode = '22023';
   end if;
 
-  if terminal_status not in ('succeeded', 'failed')
+  if terminal_status is null or terminal_status not in ('succeeded', 'failed')
      or supplied_result_metadata is null
      or jsonb_typeof(supplied_result_metadata) is distinct from 'object'
      or pg_column_size(supplied_result_metadata) > 65536
