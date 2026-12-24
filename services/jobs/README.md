@@ -49,6 +49,10 @@ The Pentests job queue accepts a JSON object (maximum 64 KiB):
 - `sarif_import`: `{"sarif":{"version":"2.1.0","runs":[]}}` or a SARIF JSON string. Normalizes up to 500 supplied results and marks them unverified.
 - `report_generation`: `{"title":"Assessment","findings":[]}`. Generates Markdown from supplied records and explicitly records that findings have not been independently validated.
 
+## Target registry and authorization scope foundation
+
+The new `services/jobs/target_scope.py` module adds local-only primitives for registering web/API origins, individual network IPs, cloud resource identifiers, and repository identifiers. It canonicalizes identifiers, binds authorization records to one workspace, engagement, and asset, requires a distinct approver, checks the recorded validity window, and enforces exact-host or explicitly approved subdomain scope and ports. It performs no DNS resolution or target contact. Its approval record is an auditable user/workspace assertion, not independent proof of ownership or legal permission. These primitives are not yet persisted in Supabase or connected to job dispatch; that integration is a separate next step.
+
 ## Eight domain analysis modules
 
 The separate `services/jobs/domain_analysis.py` module now provides bounded, offline analyzers for all eight registered domains:
