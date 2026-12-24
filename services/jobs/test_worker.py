@@ -32,6 +32,27 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(completed["state"], "succeeded")
         self.assertEqual(completed["result"]["finding_count"], 0)
 
+    def test_worker_executes_domain_review_job_offline(self):
+        job = self.store.create_job(
+            workspace_id=WORKSPACE,
+            engagement_id=ENGAGEMENT,
+            job_type="domain_review",
+            input_data={
+                "engine_id": "web",
+                "artifact": {"headers": {"content-security-policy": "default-src *"}},
+            },
+        )
+        self.store.approve_job_for_test_only(job["id"])
+        self.assertTrue(run_once(self.store))
+        completed = self.store.get_job(job["id"])
+        self.assertEqual(completed["state"], "succeeded")
+        self.assertEqual(completed["result"]["engine"], "web")
+        self.assertFalse(completed["result"]["validated"])
+        self.assertIn(
+            "web_missing_hsts",
+            {item["rule_id"] for item in completed["result"]["findings"]},
+        )
+
     def test_result_callback_is_signed_and_uses_fixed_local_endpoint(self):
         secret = "a" * 64
         captured = {}
