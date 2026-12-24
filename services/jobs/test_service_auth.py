@@ -1,0 +1,92 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from services.jobs.service_auth import (
+    AuthenticationError, ReplayError, ReplayStore, sign_request, verify_request,
+)
+
+SECRET = b"test-only-secret-material-at-least-32-bytes"
+BASE = {
+    "key_id": "local-test-v1",
+    "method": "POST",
+    "path": "/internal/jobs/claim",
+    "timestamp": 1_800_000_000,
+    "request_id": "request-id-00000001",
+    "content_type": "application/json",
+    "body": b'{"job_id":"00000000-0000-4000-8000-000000000001"}',
+}
+
+
+class ServiceAuthTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.store = ReplayStore(Path(self.temp_dir.name) / "replay.sqlite3")
+        self.signature = sign_request(SECRET, **BASE)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def verify(self, **changes):
+        values = {**BASE, **changes}
+        signature = changes.pop("signature", self.signature)
+        values.pop("signature", None)
+        verify_request(
+            SECRET, **values, signature=signature,
+            replay_store=self.store, now=BASE["timestamp"],
+        )
+
+    def test_valid_signature_is_accepted_once(self):
+        self.verify()
+        with self.assertRaises(ReplayError):
+            self.verify()
+
+    def test_signature_binds_method_path_timestamp_id_content_type_and_body(self):
+        for field, value in (
+            ("method", "PUT"), ("path", "/internal/other"),
+            ("timestamp", BASE["timestamp"] + 1),
+            ("request_id", "request-id-00000002"),
+            ("content_type", "application/octet-stream"),
+            ("body", b'{"job_id":"different"}'),
+        ):
+            with self.subTest(field=field):
+                store = ReplayStore(Path(self.temp_dir.name) / f"{field}.sqlite3")
+                with self.assertRaises(AuthenticationError):
+                    verify_request(
+                        SECRET, **{**BASE, field: value}, signature=self.signature,
+                        replay_store=store, now=BASE["timestamp"],
+                    )
+
+    def test_expired_request_is_rejected(self):
+        with self.assertRaisesRegex(AuthenticationError, "timestamp"):
+            verify_request(
+                SECRET, **BASE, signature=self.signature, replay_store=self.store,
+                now=BASE["timestamp"] + 301,
+            )
+
+    def test_malformed_signature_is_rejected(self):
+        with self.assertRaisesRegex(AuthenticationError, "Malformed"):
+            self.verify(signature="not-a-signature")
+
+    def test_short_secret_is_rejected(self):
+        with self.assertRaises(AuthenticationError):
+            sign_request(b"short", **BASE)
+
+    def test_invalid_path_and_request_id_are_rejected(self):
+        for field, value in (("path", "/jobs?admin=true"), ("request_id", "tiny")):
+            with self.subTest(field=field):
+                with self.assertRaises(AuthenticationError):
+                    sign_request(SECRET, **{**BASE, field: value})
+
+    def test_replay_claim_survives_store_reopen(self):
+        self.verify()
+        reopened = ReplayStore(Path(self.temp_dir.name) / "replay.sqlite3")
+        with self.assertRaises(ReplayError):
+            verify_request(
+                SECRET, **BASE, signature=self.signature,
+                replay_store=reopened, now=BASE["timestamp"],
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
