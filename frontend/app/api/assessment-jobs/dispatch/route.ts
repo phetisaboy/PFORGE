@@ -4,7 +4,7 @@ import { createClient, getVerifiedUser } from "@/lib/supabase/server";
 import { isPlainRecord, isUuid } from "@/lib/security-records";
 
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
-const JOB_TYPES = ["document_review", "sarif_import", "report_generation"] as const;
+const JOB_TYPES = ["document_review", "sarif_import", "report_generation", "domain_review"] as const;
 
 function fail(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers: PRIVATE_HEADERS });
