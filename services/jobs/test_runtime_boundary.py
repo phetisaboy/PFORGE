@@ -1,7 +1,7 @@
 """Runtime boundary tests for the local-only FastAPI adapter."""
 import unittest
 
-from services.jobs.api import assert_local_development_environment
+from services.jobs.api import assert_local_development_environment, is_loopback_client
 
 
 class RuntimeBoundaryTests(unittest.TestCase):
@@ -20,6 +20,16 @@ class RuntimeBoundaryTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 with self.assertRaisesRegex(RuntimeError, "production startup is disabled"):
                     assert_local_development_environment({marker: "1"})
+
+
+    def test_loopback_ipv4_and_ipv6_are_allowed(self):
+        self.assertTrue(is_loopback_client("127.0.0.1"))
+        self.assertTrue(is_loopback_client("::1"))
+
+    def test_non_loopback_and_non_ip_peers_are_rejected(self):
+        for host in ("192.0.2.10", "10.0.0.4", "localhost", None, ""):
+            with self.subTest(host=host):
+                self.assertFalse(is_loopback_client(host))
 
 
 if __name__ == "__main__":
