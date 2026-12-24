@@ -227,13 +227,35 @@ def analyze_dependency(data: dict[str, Any]) -> dict[str, Any]:
         values = raw.get(section, {})
         if isinstance(values, dict):
             dependencies.update(values)
+    # npm package-lock v2/v3: inventory package records without installing them.
+    lock_packages = raw.get("packages")
+    if isinstance(lock_packages, dict):
+        for package_path, record in list(lock_packages.items())[:5000]:
+            if not package_path or not isinstance(record, dict):
+                continue
+            name = record.get("name") or str(package_path).rsplit("node_modules/", 1)[-1]
+            dependencies[str(name)] = record.get("version")
+    # CycloneDX SBOM components and SPDX package records.
+    components = raw.get("components")
+    if isinstance(components, list):
+        for record in components[:5000]:
+            if isinstance(record, dict):
+                dependencies[str(record.get("name", "unnamed-component"))] = record.get("version")
+    spdx_packages = raw.get("packages")
+    if isinstance(spdx_packages, list):
+        for record in spdx_packages[:5000]:
+            if isinstance(record, dict):
+                dependencies[str(record.get("name", "unnamed-package"))] = record.get("versionInfo")
     findings = []
-    for name, version in list(dependencies.items())[:2000]:
+    for name, version in list(dependencies.items())[:5000]:
         if not isinstance(version, str) or not version.strip():
             findings.append(_finding("dependency_missing_version", "review", "A dependency entry has no usable version declaration.", str(name)))
         elif version.strip() in {"*", "latest"} or version.strip().startswith(("^", "~", ">")):
             findings.append(_finding("dependency_range_not_fully_pinned", "low", "A dependency uses a version range rather than an exact version.", f"{name}: {version}"))
-    return _result("dependency", findings, [f"Dependency entries inventoried: {len(dependencies)}. No vulnerability database was queried."])
+    return _result("dependency", findings, [
+        f"Dependency entries inventoried: {len(dependencies)}.",
+        "No vulnerability database was queried; no CVE or known-exploited status is asserted.",
+    ])
 
 
 def analyze_container(data: dict[str, Any]) -> dict[str, Any]:
