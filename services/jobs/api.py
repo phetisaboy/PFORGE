@@ -4,11 +4,13 @@ Authentication and Supabase RLS integration are intentionally not faked here.
 Do not expose this development adapter to a network or production environment.
 """
 from __future__ import annotations
+import ipaddress
 import json
 import os
 from typing import Any, Literal
 from uuid import UUID
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from .store import JobNotFoundError, JobStore
 
@@ -51,6 +53,16 @@ def serialized_input_size(input_data: dict[str, Any]) -> int:
         raise ValueError("Job input must contain valid JSON values") from exc
     return len(encoded)
 
+def is_loopback_client(host: str | None) -> bool:
+    """Return whether an ASGI peer address is a loopback IP literal."""
+    if not host:
+        return False
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def assert_local_development_environment(environ: dict[str, str] | None = None) -> None:
     """Refuse to start the SQLite adapter in recognizable production runtimes."""
     values = os.environ if environ is None else environ
@@ -67,6 +79,18 @@ def assert_local_development_environment(environ: dict[str, str] | None = None) 
             "The SQLite PFORGE job adapter is local-development only; "
             "production startup is disabled."
         )
+
+@app.middleware("http")
+async def restrict_local_development_access(request: Request, call_next):
+    """Keep the unauthenticated SQLite adapter inaccessible to remote peers."""
+    peer = request.client.host if request.client else None
+    if not is_loopback_client(peer):
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Local development service accepts loopback clients only"},
+        )
+    return await call_next(request)
+
 
 @app.on_event("startup")
 def enforce_local_only_runtime() -> None:
