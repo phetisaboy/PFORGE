@@ -6,6 +6,7 @@ normalize exports captured by an authorized operator in the source platform.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 import xml.etree.ElementTree as ET
 from typing import Any
 
@@ -140,5 +141,65 @@ def import_cloud_inventory(provider: str, source: Any) -> dict[str, Any]:
             "Inventory export was supplied by the caller; no cloud account was contacted.",
             "This importer does not evaluate provider-specific IAM, network, encryption, or public-access controls.",
             "Confirm export completeness, account identity, and collection timestamp in the source platform.",
+        ],
+    }
+
+
+def review_certificate_metadata(metadata: Any) -> dict[str, Any]:
+    """Review caller-supplied TLS certificate metadata; no TLS handshake occurs."""
+    if not isinstance(metadata, dict):
+        raise ArtifactImportError("certificate_metadata must be an object")
+    findings: list[dict[str, Any]] = []
+    not_after = metadata.get("not_after")
+    if not_after is not None:
+        if not isinstance(not_after, str):
+            raise ArtifactImportError("certificate not_after must be an ISO-8601 string")
+        try:
+            expiry = datetime.fromisoformat(not_after.replace("Z", "+00:00"))
+            if expiry.tzinfo is None:
+                expiry = expiry.replace(tzinfo=timezone.utc)
+        except ValueError as exc:
+            raise ArtifactImportError("certificate not_after must be valid ISO-8601") from exc
+        now = datetime.now(timezone.utc)
+        if expiry <= now:
+            findings.append({
+                "rule_id": "web_certificate_expired", "severity": "high",
+                "message": "Supplied certificate metadata indicates that the certificate has expired.",
+                "confidence": "metadata_review", "validated": False,
+                "provenance": "user_supplied_certificate_metadata",
+            })
+        elif (expiry - now).days <= 30:
+            findings.append({
+                "rule_id": "web_certificate_expiring_soon", "severity": "review",
+                "message": "Supplied certificate metadata indicates expiry within 30 days.",
+                "confidence": "metadata_review", "validated": False,
+                "provenance": "user_supplied_certificate_metadata",
+            })
+    sans = metadata.get("subject_alt_names")
+    if sans is not None and (not isinstance(sans, list) or len(sans) > 500):
+        raise ArtifactImportError("subject_alt_names must be an array of at most 500 entries")
+    if sans == []:
+        findings.append({
+            "rule_id": "web_certificate_no_san", "severity": "review",
+            "message": "Supplied certificate metadata contains no Subject Alternative Names.",
+            "confidence": "metadata_review", "validated": False,
+            "provenance": "user_supplied_certificate_metadata",
+        })
+    algorithm = metadata.get("signature_algorithm")
+    if isinstance(algorithm, str) and any(token in algorithm.lower() for token in ("md5", "sha1")):
+        findings.append({
+            "rule_id": "web_certificate_weak_signature_algorithm", "severity": "review",
+            "message": "Supplied certificate metadata names a legacy signature algorithm.",
+            "confidence": "metadata_review", "validated": False,
+            "provenance": "user_supplied_certificate_metadata",
+        })
+    return {
+        "format": "certificate_metadata",
+        "findings": findings,
+        "finding_count": len(findings),
+        "validated": False,
+        "limitations": [
+            "Metadata was supplied by the caller; PFORGE did not retrieve or cryptographically validate the certificate.",
+            "Hostname matching, chain building, revocation, and live TLS negotiation are not performed.",
         ],
     }
