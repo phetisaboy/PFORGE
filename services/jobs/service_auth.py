@@ -46,7 +46,7 @@ def _validate_fields(
         raise AuthenticationError("Invalid timestamp")
     if not _REQUEST_ID.fullmatch(request_id):
         raise AuthenticationError("Invalid request identifier")
-    if not content_type or "\n" in content_type or "\r" in content_type:
+    if not content_type or any(ord(char) < 32 or ord(char) > 126 for char in content_type):
         raise AuthenticationError("Invalid content type")
     if not isinstance(body, bytes):
         raise AuthenticationError("Body must be raw bytes")
@@ -115,6 +115,7 @@ def verify_request(
     replay_store: ReplayStore, now: int | None = None, max_age_seconds: int = 300,
 ) -> None:
     """Verify signature and freshness, then atomically claim the request ID."""
+    _validate_fields(key_id, method, path, timestamp, request_id, content_type, body)
     current_time = int(time.time()) if now is None else now
     if not isinstance(current_time, int) or isinstance(current_time, bool) or current_time < 0:
         raise AuthenticationError("Invalid verification time")
