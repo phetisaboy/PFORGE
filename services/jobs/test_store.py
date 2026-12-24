@@ -29,6 +29,20 @@ class JobStoreTests(unittest.TestCase):
         self.assertEqual(len(self.store.list_jobs(WORKSPACE)), 1)
         self.assertEqual(self.store.list_jobs("00000000-0000-4000-8000-000000000099"), [])
 
+    def test_job_event_history_cannot_be_updated_or_deleted(self):
+        job = self.store.create_job(workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+                                    job_type="report_generation", input_data={})
+        event_id = self.store.list_events(job["id"])[0]["id"]
+        with self.store._connect() as connection:
+            with self.assertRaisesRegex(Exception, "append-only"):
+                connection.execute(
+                    "UPDATE job_events SET event_type = 'rewritten' WHERE id = ?",
+                    (event_id,))
+        with self.store._connect() as connection:
+            with self.assertRaisesRegex(Exception, "append-only"):
+                connection.execute("DELETE FROM job_events WHERE id = ?", (event_id,))
+        self.assertEqual(self.store.list_events(job["id"])[0]["event_type"], "job_submitted")
+
     def test_unknown_job_raises(self):
         with self.assertRaises(JobNotFoundError):
             self.store.get_job("missing")
