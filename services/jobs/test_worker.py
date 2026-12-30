@@ -6,7 +6,9 @@ from unittest.mock import patch
 from pathlib import Path
 
 from services.jobs.store import JobStore
-from services.jobs.worker import report_result_to_supabase, run_once
+from services.jobs.worker import (
+    _ModuleExecutionFailure, report_result_to_supabase, run_once,
+)
 from services.jobs.service_auth import ReplayStore, verify_request
 
 WORKSPACE = "00000000-0000-4000-8000-000000000001"
@@ -150,6 +152,21 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(completed["error_code"], "MODULE_TIMEOUT")
         details = self.store.list_events(job["id"])[-1]["details"]
         self.assertEqual(details["exception_class"], "TimeoutError")
+
+    def test_worker_maps_unexpected_exception_class_to_execution_failed(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000088",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={"fixture": True})
+        with patch(
+            "services.jobs.worker._execute_with_deadline",
+            side_effect=_ModuleExecutionFailure("RuntimeError"),
+        ):
+            self.assertTrue(run_once(self.store))
+        completed = self.store.get_job(job["id"])
+        self.assertEqual(completed["error_code"], "MODULE_EXECUTION_FAILED")
+        details = self.store.list_events(job["id"])[-1]["details"]
+        self.assertEqual(details["exception_class"], "RuntimeError")
 
     def test_worker_records_bounded_failure_code(self):
         job = self.store.create_job(workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
