@@ -70,7 +70,7 @@ def _execute_with_deadline(
     context = multiprocessing.get_context("spawn")
     parent, child = context.Pipe(duplex=False)
     process = context.Process(
-        target=_execute_module_child, args=(child, job_type, input_data)
+        target=_execute_module_child, args=(child, job_type, input_data, executor)
     )
     started = False
     try:
