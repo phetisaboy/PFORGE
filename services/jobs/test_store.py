@@ -59,6 +59,58 @@ class JobStoreTests(unittest.TestCase):
                 job_id=job_id, workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
                 job_type="document_review", input_data={"source_text": "changed"})
 
+    def test_claim_increments_attempts_and_stamps_heartbeat(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000098",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={})
+        claimed = self.store.claim_next_job()
+        self.assertEqual(claimed["id"], job["id"])
+        self.assertEqual(claimed["attempts"], 1)
+        self.assertIsNotNone(claimed["heartbeat_at"])
+
+    def test_heartbeat_refreshes_running_job_lease(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000097",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={})
+        self.store.claim_next_job()
+        before = self.store.get_job(job["id"])["heartbeat_at"]
+        self.assertTrue(self.store.heartbeat(job["id"]))
+        self.assertGreaterEqual(self.store.get_job(job["id"])["heartbeat_at"], before)
+
+    def test_reaper_fails_running_job_with_stale_heartbeat(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000096",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={})
+        self.store.claim_next_job()
+        now = "2030-01-01T00:10:00+00:00"
+        with self.store._connect() as connection:
+            connection.execute(
+                "UPDATE jobs SET heartbeat_at = ? WHERE id = ?",
+                ("2030-01-01T00:00:00+00:00", job["id"]))
+        self.assertEqual(self.store.reap_stale_jobs(now, 60), 1)
+        failed = self.store.get_job(job["id"])
+        self.assertEqual(failed["state"], "failed")
+        self.assertEqual(failed["error_code"], "JOB_TIMEOUT")
+
+    def test_claim_does_not_exceed_three_attempts(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000095",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={})
+        for expected in (1, 2, 3):
+            with self.store._connect() as connection:
+                connection.execute(
+                    "UPDATE jobs SET state = 'queued' WHERE id = ?", (job["id"],))
+            claimed = self.store.claim_next_job()
+            self.assertEqual(claimed["attempts"], expected)
+        with self.store._connect() as connection:
+            connection.execute(
+                "UPDATE jobs SET state = 'queued' WHERE id = ?", (job["id"],))
+        self.assertIsNone(self.store.claim_next_job())
+
     def test_unknown_job_raises(self):
         with self.assertRaises(JobNotFoundError):
             self.store.get_job("missing")
