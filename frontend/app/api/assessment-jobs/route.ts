@@ -108,7 +108,18 @@ export async function POST(request: NextRequest) {
     return fail("idempotencyKey must contain between 8 and 128 characters.", 400);
   }
 
-  if (inputMetadata.scope !== undefined) {
+  const supabase = await createClient();
+
+  if (jobType === "domain_review" || inputMetadata.scope !== undefined) {
+    const { data: membership, error: membershipError } = await supabase
+      .from("workspace_members")
+      .select("workspace_id")
+      .eq("workspace_id", workspaceId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (membershipError || !membership) {
+      return fail("You do not have access to this workspace.", 403);
+    }
     try {
       await resolveAndValidateScope(workspaceId, inputMetadata.scope);
     } catch (error) {
@@ -118,8 +129,6 @@ export async function POST(request: NextRequest) {
       return fail("Asset scope validation is unavailable.", 503);
     }
   }
-
-  const supabase = await createClient();
 
   // RLS verifies membership and role. The actor is always derived from verified claims.
   const { data: created, error } = await supabase
