@@ -65,7 +65,19 @@ def build_validated_scope(
             address = ipaddress.ip_address(host)
         except ValueError as exc:
             raise ScopeRefusal("OUT_OF_SCOPE_ASSET_TYPE") from exc
-        if not (address.is_private or address.is_loopback or address.is_link_local):
+        if address.version == 4:
+            allowed = (
+                address.is_loopback or address.is_link_local
+                or address in ipaddress.ip_network("10.0.0.0/8")
+                or address in ipaddress.ip_network("172.16.0.0/12")
+                or address in ipaddress.ip_network("192.168.0.0/16")
+            )
+        else:
+            allowed = (
+                address.is_loopback or address.is_link_local
+                or address in ipaddress.ip_network("fc00::/7")
+            )
+        if not allowed:
             raise ScopeRefusal("OUT_OF_SCOPE_ASSET_TYPE")
     elif asset_type == "network_host":
         try:
