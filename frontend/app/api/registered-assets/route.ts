@@ -73,3 +73,68 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Registered assets could not be loaded." }, { status: 503, headers: PRIVATE_HEADERS });
   }
 }
+
+export async function POST(request: NextRequest) {
+  const user = await getVerifiedUser();
+  if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401, headers: PRIVATE_HEADERS });
+
+  let body: unknown;
+  try { body = await request.json(); } catch {
+    return NextResponse.json({ error: "A JSON object is required." }, { status: 400, headers: PRIVATE_HEADERS });
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "A JSON object is required." }, { status: 400, headers: PRIVATE_HEADERS });
+  }
+  const input = body as Record<string, unknown>;
+  if (Object.keys(input).some((key) => !["workspaceId", "domain"].includes(key))) {
+    return NextResponse.json({ error: "Unsupported registration fields." }, { status: 400, headers: PRIVATE_HEADERS });
+  }
+  const workspaceId = input.workspaceId;
+  const domain = typeof input.domain === "string" ? input.domain.trim().toLowerCase().replace(/\\.$/, "") : "";
+  const labels = domain.split(".");
+  const validDomain = domain.length <= 253 && labels.length >= 2
+    && labels.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+    && /^[a-z]{2,63}$/.test(labels[labels.length - 1]);
+  if (!isUuid(workspaceId) || !validDomain || domain === "localhost" || domain.endsWith(".localhost")) {
+    return NextResponse.json({ error: "A valid public domain and workspaceId are required." }, { status: 400, headers: PRIVATE_HEADERS });
+  }
+
+  const session = await createClient();
+  const { data: membership, error: membershipError } = await session
+    .from("workspace_members")
+    .select("role")
+    .eq("workspace_id", workspaceId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (membershipError || !membership || !["owner", "admin", "member"].includes(membership.role)) {
+    return NextResponse.json({ error: "Workspace editor access is required." }, { status: 403, headers: PRIVATE_HEADERS });
+  }
+
+  try {
+    const service = createServiceRoleClient();
+    const { data: asset, error } = await service
+      .from("assets")
+      .insert({
+        workspace_id: workspaceId,
+        asset_type: "domain",
+        identifier: domain,
+        allowed_ports: [],
+        created_by: user.id,
+      })
+      .select("id, asset_type, identifier")
+      .single();
+    if (error) {
+      if (error.code === "23505") {
+        return NextResponse.json({ error: "This domain is already registered in the workspace." }, { status: 409, headers: PRIVATE_HEADERS });
+      }
+      throw new Error("ASSET_REGISTRATION_FAILED");
+    }
+    return NextResponse.json({
+      asset,
+      verification_status: "pending",
+      message: "Domain registered. Authorization verification is still required before it can be used for domain review.",
+    }, { status: 201, headers: PRIVATE_HEADERS });
+  } catch {
+    return NextResponse.json({ error: "The domain could not be registered." }, { status: 503, headers: PRIVATE_HEADERS });
+  }
+}
