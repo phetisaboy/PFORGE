@@ -5,9 +5,11 @@ import time
 import unittest
 from unittest.mock import patch
 from pathlib import Path
+from datetime import datetime, timezone
 
 from services.jobs.store import JobStore
 from services.jobs.lab_stub import execute_lab_stub
+from services.jobs.scope_policy import build_validated_scope
 from services.jobs.worker import (
     _ModuleExecutionFailure, report_result_to_supabase, run_once,
 )
@@ -190,10 +192,35 @@ class WorkerTests(unittest.TestCase):
 
     def test_lab_stub_pipeline_uses_validated_scope_and_makes_zero_requests(self):
         import socket
+        # The fixture models the server-resolved database asset. Validate it
+        # before creating the local worker-queue fixture; no caller-supplied
+        # host, type, or ports are trusted.
+        lab_asset = {
+            "id": "asset-lab-1",
+            "workspace_id": WORKSPACE,
+            "asset_type": "lab",
+            "identifier": "127.0.0.1",
+            "allowed_ports": [],
+        }
+        validated = build_validated_scope(
+            asset=lab_asset,
+            authorization=None,
+            request_scope={"asset_id": lab_asset["id"]},
+            now=datetime.now(timezone.utc),
+            max_requests_cap=100,
+            requests_per_second_cap=2,
+        )
         scope = {
-            "asset_id": "asset-lab-1", "asset_type": "lab",
-            "host": "127.0.0.1", "allowed_ports": [],
-            "window": {}, "max_requests": 100, "requests_per_second": 2,
+            "asset_id": validated.asset_id,
+            "asset_type": validated.asset_type,
+            "host": validated.host,
+            "allowed_ports": list(validated.allowed_ports),
+            "window": {
+                **({"starts_at": validated.starts_at} if validated.starts_at else {}),
+                **({"ends_at": validated.ends_at} if validated.ends_at else {}),
+            },
+            "max_requests": validated.max_requests,
+            "requests_per_second": validated.requests_per_second,
         }
         # The stub itself must not construct request objects or open sockets.
         with patch("urllib.request.Request") as request_constructor, \\
