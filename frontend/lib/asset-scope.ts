@@ -40,6 +40,34 @@ function privateLabAddress(host: string): boolean {
   return false;
 }
 
+function publicNetworkAddress(host: string): boolean {
+  const version = isIP(host);
+  if (version === 4) {
+    const [a, b, c] = host.split(".").map(Number);
+    if (privateLabAddress(host)) return false;
+    if (a === 0 || a >= 224 || (a === 100 && b >= 64 && b <= 127)
+        || (a === 192 && b === 0 && c === 0)
+        || (a === 192 && b === 0 && c === 2)
+        || (a === 198 && (b === 18 || b === 19))
+        || (a === 198 && b === 51 && c === 100)
+        || (a === 203 && b === 0 && c === 113)) return false;
+    return true;
+  }
+  if (version === 6) {
+    const value = host.toLowerCase();
+    return (value.startsWith("2") || value.startsWith("3"))
+      && !value.startsWith("2001:db8") && !value.startsWith("::ffff:");
+  }
+  return false;
+}
+
+function validDomain(host: string): boolean {
+  return host.length <= 253
+    && /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/i.test(host)
+    && host.toLowerCase() !== "localhost"
+    && !host.toLowerCase().endsWith(".localhost");
+}
+
 function validInstant(value: unknown): string {
   if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) {
     throw new ScopeValidationError("WINDOW_INVALID");
@@ -73,26 +101,50 @@ export async function resolveAndValidateScope(
 
   const type = asset.asset_type as string;
   const host = asset.identifier as string;
+  if (!["domain", "network_host", "repository", "cloud_account", "lab"].includes(type)) {
+    throw new ScopeValidationError("OUT_OF_SCOPE_ASSET_TYPE");
+  }
   if (type === "lab") {
     if (!privateLabAddress(host)) throw new ScopeValidationError("OUT_OF_SCOPE_ASSET_TYPE");
   } else {
+    if (isIP(host) !== 0 && privateLabAddress(host)) {
+      throw new ScopeValidationError("OUT_OF_SCOPE_ASSET_TYPE");
+    }
+    if (type === "domain" && !validDomain(host)) {
+      throw new ScopeValidationError("OUT_OF_SCOPE_ASSET_TYPE");
+    }
+    if (type === "network_host" && !publicNetworkAddress(host)) {
+      throw new ScopeValidationError("OUT_OF_SCOPE_ASSET_TYPE");
+    }
     const { data: auth, error: authError } = await service
       .from("asset_authorizations")
-      .select("id, asset_id, method, verified_at, expires_at, revoked_at")
+      .select("id, asset_id, workspace_id, method, verified_at, verified_by, authorized_by_letter, expires_at, revoked_at")
       .eq("asset_id", asset.id)
+      .eq("workspace_id", workspaceId)
       .is("revoked_at", null)
       .maybeSingle();
     if (authError) throw new ScopeValidationError("AUTHORIZATION_LOOKUP_FAILED");
     if (!auth) throw new ScopeValidationError("AUTHORIZATION_REQUIRED");
-    if (auth.method === "signed_letter") throw new ScopeValidationError("AUTHORIZATION_REQUIRES_MANUAL_REVIEW");
+    if (auth.workspace_id !== workspaceId || auth.asset_id !== asset.id) {
+      throw new ScopeValidationError("AUTHORIZATION_ASSET_MISMATCH");
+    }
+    if (auth.method === "signed_letter" || auth.authorized_by_letter) {
+      throw new ScopeValidationError("AUTHORIZATION_REQUIRES_MANUAL_REVIEW");
+    }
     if (auth.revoked_at) throw new ScopeValidationError("AUTHORIZATION_REVOKED");
-    if (!auth.verified_at) throw new ScopeValidationError("AUTHORIZATION_UNVERIFIED");
+    if (!["dns_txt", "http_token", "ssh_host_key", "cloud_role", "github_identity"].includes(auth.method)
+        || !auth.verified_at || !auth.verified_by) {
+      throw new ScopeValidationError("AUTHORIZATION_UNVERIFIED");
+    }
     if (!auth.expires_at || Date.parse(auth.expires_at) <= Date.now()) {
       throw new ScopeValidationError("AUTHORIZATION_EXPIRED");
     }
   }
 
   const ports = Array.isArray(asset.allowed_ports) ? asset.allowed_ports : [];
+  if (type !== "network_host" && ports.length > 0) {
+    throw new ScopeValidationError("PORT_NOT_ALLOWED");
+  }
   if (ports.some((port: unknown) => !Number.isInteger(port) || Number(port) < 1 || Number(port) > 65535)) {
     throw new ScopeValidationError("PORT_NOT_ALLOWED");
   }
