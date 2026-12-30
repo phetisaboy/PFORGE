@@ -70,7 +70,7 @@ def _execute_with_deadline(
     context = multiprocessing.get_context("spawn")
     parent, child = context.Pipe(duplex=False)
     process = context.Process(
-        target=_execute_module_child, args=(child, job_type, input_data, executor)
+        target=_execute_module_child, args=(child, job_type, input_data)
     )
     started = False
     try:
@@ -190,8 +190,7 @@ def _report_if_configured(job: dict[str, Any]) -> None:
 
 
 def run_once(
-    store: JobStore, job_type: str | None = None, *,
-    executor: Callable[[str, dict[str, Any]], dict[str, Any]] = execute_module,
+    store: JobStore, job_type: str | None = None,
 ) -> bool:
     # Reap before every claim so expired leases become retryable immediately.
     store.reap_stale_jobs(utc_now(), JOB_LEASE_TIMEOUT_SECONDS)
