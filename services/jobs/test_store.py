@@ -1,3 +1,4 @@
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -74,6 +75,17 @@ class JobStoreTests(unittest.TestCase):
             "exception_class": "RuntimeError",
         })
 
+    def test_error_class_rejects_exception_message_text(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000089",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={})
+        self.store.claim_next_job()
+        with self.assertRaisesRegex(ValueError, "class name"):
+            self.store.finish_job(
+                job["id"], error_code="MODULE_EXECUTION_FAILED",
+                error_class="RuntimeError: sensitive message")
+
     def test_claim_increments_attempts_and_stamps_heartbeat(self):
         job = self.store.create_dispatched_job(
             job_id="00000000-0000-4000-8000-000000000098",
@@ -138,6 +150,37 @@ class JobStoreTests(unittest.TestCase):
         claimed = self.store.claim_next_job(job_type="document_review")
         self.assertEqual(claimed["id"], document["id"])
         self.assertEqual(self.store.get_job(sarif["id"])["state"], "queued")
+
+    def test_existing_database_is_upgraded_with_lease_columns(self):
+        with tempfile.TemporaryDirectory() as temp:
+            database = Path(temp) / "legacy.sqlite3"
+            with sqlite3.connect(database) as connection:
+                connection.execute("""
+                    CREATE TABLE jobs (
+                        id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL,
+                        engagement_id TEXT NOT NULL, job_type TEXT NOT NULL,
+                        state TEXT NOT NULL, input_json TEXT NOT NULL,
+                        result_json TEXT, error_code TEXT,
+                        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+                    )
+                """)
+                connection.execute(
+                    """INSERT INTO jobs
+                       (id, workspace_id, engagement_id, job_type, state,
+                        input_json, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    ("legacy-job", WORKSPACE, ENGAGEMENT, "document_review",
+                     "queued", "{}", "2026-01-01T00:00:00+00:00",
+                     "2026-01-01T00:00:00+00:00"),
+                )
+            upgraded = JobStore(database)
+            with upgraded._connect() as connection:
+                columns = {
+                    row["name"] for row in connection.execute("PRAGMA table_info(jobs)")
+                }
+            self.assertIn("attempts", columns)
+            self.assertIn("heartbeat_at", columns)
+            self.assertEqual(upgraded.get_job("legacy-job")["attempts"], 0)
 
     def test_unknown_job_raises(self):
         with self.assertRaises(JobNotFoundError):
