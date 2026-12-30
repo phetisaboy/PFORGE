@@ -183,7 +183,8 @@ export async function resolveAndValidateScope(
   const bound = (name: string, cap: number) => {
     const value = scope[name];
     if (value === undefined) return cap;
-    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0
+        || (name === "max_requests" && !Number.isSafeInteger(value))) {
       throw new ScopeValidationError("THROTTLE_INVALID");
     }
     return Math.min(value, cap);
