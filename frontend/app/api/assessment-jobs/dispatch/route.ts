@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, getVerifiedUser } from "@/lib/supabase/server";
 import { isPlainRecord, isUuid } from "@/lib/security-records";
 import { JOB_TYPES } from "@/lib/assessment-job-types";
+import { resolveAndValidateScope, ScopeValidationError } from "@/lib/asset-scope";
 
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
 
@@ -64,14 +65,31 @@ export async function POST(request: NextRequest) {
     return fail("The stored job payload is not supported.", 422);
   }
 
+  // Re-resolve the asset and current authorization immediately before handoff.
+  // The worker receives this server-derived snapshot inside the signed envelope.
+  let validatedScope = null;
+  if (job.input_metadata.scope !== undefined || job.job_type === "domain_review") {
+    try {
+      validatedScope = await resolveAndValidateScope(job.workspace_id, job.input_metadata.scope);
+    } catch (error) {
+      if (error instanceof ScopeValidationError) {
+        return NextResponse.json({ error: error.code, code: error.code }, { status: 422, headers: PRIVATE_HEADERS });
+      }
+      return fail("Dispatch scope validation is unavailable.", 503);
+    }
+  }
+
   // The Supabase session/RLS check above is the authority. The Python service
-  // receives only this verified, approved record, signed by this server.
+  // receives only this approved record and server-derived scope, signed here.
   const envelope = {
     job_id: job.id,
     workspace_id: job.workspace_id,
     engagement_id: job.engagement_id,
     job_type: job.job_type,
-    input: job.input_metadata,
+    input: {
+      ...job.input_metadata,
+      ...(validatedScope ? { __pforge_scope: validatedScope } : {}),
+    },
   };
   const payload = JSON.stringify(envelope);
   const timestamp = Math.floor(Date.now() / 1000).toString();
