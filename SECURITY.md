@@ -26,7 +26,7 @@ If you discover a security vulnerability:
 4. Explain the potential security impact.
 5. Include supporting evidence where appropriate.
 
-Report vulnerabilities privately through the repository owner's GitHub contact channel.
+Report vulnerabilities privately by email to **security-contact@example.com** (placeholder: replace this with the private security-reporting inbox before publishing). Do not open a public issue for an unpatched vulnerability.
 
 ## Responsible Disclosure
 
@@ -44,6 +44,7 @@ PROBEFORGE prioritises:
 - Data privacy and protection.
 - Secure API design.
 - Isolated lab environments.
+- The CTF Arena and registered lab assets are the intended sandbox for security testing. Lab assets are limited to operator-owned local targets and do not authorize testing arbitrary private addresses.
 - AI security and safety.
 - Evidence integrity.
 - Secure configuration and secrets management.
