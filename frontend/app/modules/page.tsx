@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useWorkspaceEngagements } from "@/lib/useWorkspaceEngagements";
 import IntegrationsWorkspace from "@/components/IntegrationsWorkspace";
 import SupplyChainWorkspace from "@/components/SupplyChainWorkspace";
+import RegisteredAssetRegistration from "@/components/RegisteredAssetRegistration";
 
 type WorkspaceRecord = {
   id: string;
@@ -1134,6 +1135,7 @@ export default function ModulesPage() {
       {view === "pr-reviews" && <PRReviewsWorkspace />}
       {view === "integrations" && <IntegrationsWorkspace />}
       {view === "supply-chain" && <SupplyChainWorkspace />}
+      {view === "domains" && <RegisteredAssetRegistration />}
       {view === "onboarding" && <OnboardingWorkspace />}
       {view === "api" && <ApiWorkspace />}
       {genericViews.includes(view) && view !== "pr-reviews" && view !== "integrations" && view !== "supply-chain" && (
