@@ -200,7 +200,7 @@ class JobStore:
         return False
 
     def reap_stale_jobs(self, now: str, timeout_seconds: float) -> int:
-        """Fail running jobs whose last heartbeat (or legacy updated_at) is stale."""
+        """Requeue stale attempts until the retry budget is exhausted."""
         if timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive")
         try:
