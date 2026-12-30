@@ -161,6 +161,8 @@ def build_validated_scope(
             return cap
         if isinstance(supplied, bool) or not isinstance(supplied, (int, float)) or supplied <= 0:
             raise ScopeRefusal("THROTTLE_INVALID")
+        if name == "max_requests" and (not isinstance(supplied, int) or isinstance(supplied, bool)):
+            raise ScopeRefusal("THROTTLE_INVALID")
         return min(supplied, cap)
 
     max_requests = int(bounded("max_requests", max_requests_cap))
