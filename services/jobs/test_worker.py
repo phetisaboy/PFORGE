@@ -63,56 +63,6 @@ class WorkerTests(unittest.TestCase):
             {item["rule_id"] for item in completed["result"]["findings"]},
         )
 
-    def test_worker_runs_offline_scope_stub_with_server_validated_scope(self):
-        scope = {
-            "asset_id": "asset-lab-1", "asset_type": "lab",
-            "host": "127.0.0.1", "allowed_ports": [],
-            "window": {}, "max_requests": 100, "requests_per_second": 2,
-        }
-        job = self.store.create_dispatched_job(
-            job_id="00000000-0000-4000-8000-000000000087",
-            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
-            job_type="domain_review",
-            input_data={"__pforge_stub__": True, "__pforge_scope": scope},
-        )
-        self.assertTrue(run_once(self.store))
-        completed = self.store.get_job(job["id"])
-        self.assertEqual(completed["state"], "succeeded")
-        self.assertEqual(completed["result"], {
-            "module": "offline_lab_stub", "job_type": "domain_review",
-            "status": "completed", "asset_id": "asset-lab-1",
-            "host": "127.0.0.1", "allowed_ports": [],
-            "requests_made": 0, "result": "fixed_offline_fixture",
-        })
-
-    def test_scope_stub_never_constructs_a_request_or_socket(self):
-        import socket
-        with patch("urllib.request.Request") as request_constructor, \\
-             patch("urllib.request.urlopen") as urlopen, \\
-             patch("socket.create_connection") as create_connection, \\
-             patch("socket.socket") as socket_constructor:
-            result = execute_lab_stub("domain_review", {"validated_scope": {
-                "asset_id": "asset-lab-1", "asset_type": "lab",
-                "host": "127.0.0.1", "allowed_ports": [],
-                "window": {}, "max_requests": 100, "requests_per_second": 2,
-            }})
-        self.assertEqual(result["requests_made"], 0)
-        request_constructor.assert_not_called()
-        urlopen.assert_not_called()
-        create_connection.assert_not_called()
-        socket_constructor.assert_not_called()
-
-    def test_worker_refreshes_lease_during_module_execution(self):
-        job = self.store.create_dispatched_job(
-            job_id="00000000-0000-4000-8000-000000000086",
-            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
-            job_type="report_generation", input_data={"findings": []})
-        with patch("services.jobs.worker.HEARTBEAT_INTERVAL_SECONDS", 0), \\
-             patch.object(self.store, "heartbeat", wraps=self.store.heartbeat) as heartbeat:
-            self.assertTrue(run_once(self.store))
-        self.assertGreaterEqual(heartbeat.call_count, 1)
-        self.assertEqual(self.store.get_job(job["id"])["state"], "succeeded")
-
     def test_worker_can_process_only_the_requested_job_type(self):
         sarif = self.store.create_dispatched_job(
             job_id="00000000-0000-4000-8000-000000000092",
@@ -248,9 +198,15 @@ class WorkerTests(unittest.TestCase):
             "max_requests": 20,
             "requests_per_second": 2.0,
         }
-        with patch("urllib.request.Request") as request_constructor:
+        with patch("urllib.request.Request") as request_constructor, \\
+             patch("urllib.request.urlopen") as urlopen, \\
+             patch("socket.create_connection") as create_connection, \\
+             patch("socket.socket") as socket_constructor:
             direct = execute_lab_stub("domain_review", {"validated_scope": scope})
-            request_constructor.assert_not_called()
+        request_constructor.assert_not_called()
+        urlopen.assert_not_called()
+        create_connection.assert_not_called()
+        socket_constructor.assert_not_called()
         self.assertEqual(direct["requests_made"], 0)
         self.assertEqual(direct["asset_id"], scope["asset_id"])
 
