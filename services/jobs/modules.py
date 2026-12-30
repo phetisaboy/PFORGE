@@ -214,6 +214,27 @@ def domain_review(data: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def execute_scope_stub(validated_scope: dict[str, Any]) -> dict[str, Any]:
+    """Deterministic offline module used to exercise scope-to-worker handoff.
+
+    It deliberately has no network, socket, subprocess, or target interaction.
+    """
+    if not isinstance(validated_scope, dict):
+        raise ModuleInputError("validated scope is required")
+    required = {"asset_id", "asset_type", "host", "allowed_ports",
+                "max_requests", "requests_per_second", "window"}
+    if not required.issubset(validated_scope):
+        raise ModuleInputError("validated scope record is incomplete")
+    return {
+        "module": "offline_scope_stub",
+        "status": "completed",
+        "asset_id": validated_scope["asset_id"],
+        "asset_type": validated_scope["asset_type"],
+        "fixed_result": True,
+        "network_requests": 0,
+    }
+
+
 def execute_module(job_type: str, input_data: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(input_data, dict):
         raise ModuleInputError("job input must be an object")
