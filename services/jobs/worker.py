@@ -11,17 +11,19 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 from uuid import uuid4
-from typing import Any, Callable
+from typing import Any, Callable, Callable
 
 from .lifecycle import JOB_TYPES
 from .modules import execute_module, execute_scope_stub
 from .service_auth import sign_request
-from .store import JobStore, utc_now
+from .store import JobStore, utc_now, utc_now
 
 
 RESULT_PATH = "/api/internal/assessment-jobs/result"
 
 MODULE_TIMEOUT_SECONDS = 30.0
+HEARTBEAT_INTERVAL_SECONDS = 7.5
+STALE_JOB_TIMEOUT_SECONDS = 45.0
 HEARTBEAT_INTERVAL_SECONDS = 5.0
 JOB_LEASE_TIMEOUT_SECONDS = 45.0
 
@@ -64,7 +66,7 @@ def _execute_with_deadline(
     context = multiprocessing.get_context("spawn")
     parent, child = context.Pipe(duplex=False)
     process = context.Process(
-        target=_execute_module_child, args=(child, job_type, input_data)
+        target=_execute_module_child, args=(child, job_type, input_data, executor)
     )
     started = False
     try:
@@ -183,7 +185,10 @@ def _report_if_configured(job: dict[str, Any]) -> None:
         print("PFORGE result callback configuration is invalid; local result remains stored.", file=sys.stderr)
 
 
-def run_once(store: JobStore, job_type: str | None = None) -> bool:
+def run_once(
+    store: JobStore, job_type: str | None = None, *,
+    executor: Callable[[str, dict[str, Any]], dict[str, Any]] = execute_module,
+) -> bool:
     # Reap before every claim so expired leases become retryable immediately.
     store.reap_stale_jobs(utc_now(), JOB_LEASE_TIMEOUT_SECONDS)
     job = store.claim_next_job(job_type=job_type)
@@ -196,6 +201,9 @@ def run_once(store: JobStore, job_type: str | None = None) -> bool:
         )
     except _LeaseLost:
         # Another worker/reaper owns recovery after the lease has been lost.
+        return True
+    except _LeaseLost:
+        # Another worker or the reaper owns the job now. Do not overwrite its state.
         return True
     except _ModuleDeadlineExceeded:
         completed = store.finish_job(
@@ -225,6 +233,7 @@ def run_forever(
     store: JobStore, poll_seconds: float = 1.0, job_type: str | None = None
 ) -> None:
     while True:
+        store.reap_stale_jobs(utc_now(), timeout_seconds=STALE_JOB_TIMEOUT_SECONDS)
         if not run_once(store, job_type=job_type):
             time.sleep(poll_seconds)
 
