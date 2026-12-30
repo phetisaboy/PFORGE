@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unsupported registration fields." }, { status: 400, headers: PRIVATE_HEADERS });
   }
   const workspaceId = input.workspaceId;
-  const domain = typeof input.domain === "string" ? input.domain.trim().toLowerCase().replace(/\\.$/, "") : "";
+  const domain = typeof input.domain === "string" ? input.domain.trim().toLowerCase().replace(/\.$/, "") : "";
   const labels = domain.split(".");
   const validDomain = domain.length <= 253 && labels.length >= 2
     && labels.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
