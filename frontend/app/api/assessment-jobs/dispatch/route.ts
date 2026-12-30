@@ -64,6 +64,9 @@ export async function POST(request: NextRequest) {
   if (!(JOB_TYPES as readonly string[]).includes(job.job_type) || !isPlainRecord(job.input_metadata)) {
     return fail("The stored job payload is not supported.", 422);
   }
+  if (["__pforge_scope", "__pforge_stub__", "validated_scope"].some((key) => key in job.input_metadata)) {
+    return fail("Stored job contains a reserved server-only field.", 422);
+  }
 
   // Re-resolve the asset and current authorization immediately before handoff.
   // The worker receives this server-derived snapshot inside the signed envelope.
