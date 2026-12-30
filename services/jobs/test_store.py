@@ -111,6 +111,19 @@ class JobStoreTests(unittest.TestCase):
                 "UPDATE jobs SET state = 'queued' WHERE id = ?", (job["id"],))
         self.assertIsNone(self.store.claim_next_job())
 
+    def test_claim_can_be_limited_to_one_job_type(self):
+        sarif = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000094",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="sarif_import", input_data={})
+        document = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000093",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={})
+        claimed = self.store.claim_next_job(job_type="document_review")
+        self.assertEqual(claimed["id"], document["id"])
+        self.assertEqual(self.store.get_job(sarif["id"])["state"], "queued")
+
     def test_unknown_job_raises(self):
         with self.assertRaises(JobNotFoundError):
             self.store.get_job("missing")
