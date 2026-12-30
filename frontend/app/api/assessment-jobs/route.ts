@@ -99,13 +99,16 @@ export async function POST(request: NextRequest) {
   if (!isPlainRecord(inputMetadata) || JSON.stringify(inputMetadata).length > MAX_METADATA_LENGTH) {
     return fail("inputMetadata must be a JSON object of 64 KiB or less.", 400);
   }
+  if (["__pforge_scope", "__pforge_stub__", "validated_scope"].some((key) => key in inputMetadata)) {
+    return fail("Server-reserved scope fields cannot be supplied by the client.", 400);
+  }
   if (idempotencyKey !== null && (
     typeof idempotencyKey !== "string" || idempotencyKey.length < 8 || idempotencyKey.length > 128
   )) {
     return fail("idempotencyKey must contain between 8 and 128 characters.", 400);
   }
 
-  if (jobType === "domain_review" || inputMetadata.scope !== undefined) {
+  if (inputMetadata.scope !== undefined) {
     try {
       await resolveAndValidateScope(workspaceId, inputMetadata.scope);
     } catch (error) {
