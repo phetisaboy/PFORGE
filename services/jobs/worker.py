@@ -14,7 +14,8 @@ from uuid import uuid4
 from typing import Any, Callable, Callable
 
 from .lifecycle import JOB_TYPES
-from .modules import execute_module, execute_scope_stub
+from .modules import execute_module
+from .lab_stub import execute_lab_stub
 from .service_auth import sign_request
 from .store import JobStore, utc_now, utc_now
 
@@ -46,7 +47,7 @@ def _execute_module_child(connection, job_type: str, input_data: dict[str, Any])
     try:
         if input_data.pop("__pforge_stub__", False):
             validated_scope = input_data.pop("__pforge_scope", None)
-            result = execute_scope_stub(validated_scope)
+            result = execute_lab_stub(job_type, {"validated_scope": validated_scope})
         else:
             result = execute_module(job_type, input_data)
         connection.send(("ok", result))
