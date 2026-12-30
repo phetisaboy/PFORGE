@@ -1,6 +1,7 @@
 import json
 import os
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -15,6 +16,11 @@ from services.jobs.service_auth import ReplayStore, verify_request
 WORKSPACE = "00000000-0000-4000-8000-000000000001"
 ENGAGEMENT = "00000000-0000-4000-8000-000000000002"
 
+
+
+def _slow_executor(job_type, input_data):
+    time.sleep(0.25)
+    return {"module": "slow_test_executor", "status": "completed"}
 
 
 class WorkerTests(unittest.TestCase):
@@ -180,6 +186,52 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(completed["error_code"], "INVALID_MODULE_INPUT")
 
 
+
+
+    def test_lab_stub_pipeline_uses_validated_scope_and_makes_zero_requests(self):
+        import socket
+        scope = {
+            "asset_id": "asset-lab-1", "asset_type": "lab",
+            "host": "127.0.0.1", "allowed_ports": [],
+            "window": {}, "max_requests": 100, "requests_per_second": 2,
+        }
+        # The stub itself must not construct request objects or open sockets.
+        with patch("urllib.request.Request") as request_constructor, \\
+             patch("urllib.request.urlopen") as urlopen, \\
+             patch("socket.create_connection") as create_connection, \\
+             patch("socket.socket") as socket_constructor:
+            direct = execute_lab_stub("domain_review", {"validated_scope": scope})
+        self.assertEqual(direct["requests_made"], 0)
+        request_constructor.assert_not_called()
+        urlopen.assert_not_called()
+        create_connection.assert_not_called()
+        socket_constructor.assert_not_called()
+
+        # Exercise the same child-process path used by a signed lab dispatch.
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000123",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="domain_review",
+            input_data={"__pforge_stub__": True, "__pforge_scope": scope},
+        )
+        self.assertTrue(run_once(self.store))
+        completed = self.store.get_job(job["id"])
+        self.assertEqual(completed["state"], "succeeded")
+        self.assertEqual(completed["result"]["asset_id"], "asset-lab-1")
+        self.assertEqual(completed["result"]["requests_made"], 0)
+        self.assertEqual(completed["result"]["result"], "fixed_offline_fixture")
+
+    def test_worker_heartbeats_during_child_execution(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000124",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="report_generation", input_data={"findings": []},
+        )
+        with patch("services.jobs.worker.HEARTBEAT_INTERVAL_SECONDS", 0.02), \\
+             patch.object(self.store, "heartbeat", wraps=self.store.heartbeat) as heartbeat:
+            self.assertTrue(run_once(self.store, executor=_slow_executor))
+        self.assertGreaterEqual(heartbeat.call_count, 1)
+        self.assertEqual(self.store.get_job(job["id"])["state"], "succeeded")
 
 if __name__ == "__main__":
     unittest.main()
