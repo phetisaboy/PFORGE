@@ -6,11 +6,13 @@ Production persistence must use the existing Supabase workspace model and RLS.
 from __future__ import annotations
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 from .lifecycle import State, transition
+
+MAX_ATTEMPTS = 3
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -37,7 +39,8 @@ class JobStore:
                 CREATE TABLE IF NOT EXISTS jobs (
                     id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL,
                     engagement_id TEXT NOT NULL, job_type TEXT NOT NULL,
-                    state TEXT NOT NULL, input_json TEXT NOT NULL,
+                    state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+                    heartbeat_at TEXT, input_json TEXT NOT NULL,
                     result_json TEXT, error_code TEXT,
                     created_at TEXT NOT NULL, updated_at TEXT NOT NULL
                 );
@@ -62,6 +65,15 @@ class JobStore:
                         SELECT RAISE(ABORT, 'job event history is append-only');
                     END;
             """)
+            columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(jobs)")
+            }
+            if "attempts" not in columns:
+                connection.execute(
+                    "ALTER TABLE jobs ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0"
+                )
+            if "heartbeat_at" not in columns:
+                connection.execute("ALTER TABLE jobs ADD COLUMN heartbeat_at TEXT")
 
     def create_job(self, *, workspace_id: str, engagement_id: str,
                    job_type: str, input_data: dict[str, Any]) -> dict[str, Any]:
@@ -137,21 +149,26 @@ class JobStore:
         return self.get_job(job_id)
 
     def claim_next_job(self) -> dict[str, Any] | None:
-        """Atomically claim one queued job so concurrent workers cannot both run it."""
+        """Atomically claim one queued job, up to the configured attempt limit."""
         now = utc_now()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                "SELECT * FROM jobs WHERE state = ? ORDER BY created_at, id LIMIT 1",
-                (State.QUEUED.value,),
+                """SELECT * FROM jobs
+                   WHERE state = ? AND attempts < ?
+                   ORDER BY created_at, id LIMIT 1""",
+                (State.QUEUED.value, MAX_ATTEMPTS),
             ).fetchone()
             if row is None:
                 return None
             job_id = row["id"]
             transition(State.QUEUED, State.RUNNING)
             connection.execute(
-                "UPDATE jobs SET state = ?, updated_at = ? WHERE id = ? AND state = ?",
-                (State.RUNNING.value, now, job_id, State.QUEUED.value),
+                """UPDATE jobs
+                   SET state = ?, attempts = attempts + 1,
+                       heartbeat_at = ?, updated_at = ?
+                   WHERE id = ? AND state = ? AND attempts < ?""",
+                (State.RUNNING.value, now, now, job_id, State.QUEUED.value, MAX_ATTEMPTS),
             )
             connection.execute(
                 """INSERT INTO job_events
@@ -162,6 +179,64 @@ class JobStore:
             )
             updated = connection.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
         return self._job_dict(updated)
+
+    def heartbeat(self, job_id: str) -> bool:
+        """Refresh the lease for a currently running job."""
+        now = utc_now()
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE jobs SET heartbeat_at = ? WHERE id = ? AND state = ?",
+                (now, job_id, State.RUNNING.value),
+            )
+            if cursor.rowcount:
+                return True
+            exists = connection.execute(
+                "SELECT 1 FROM jobs WHERE id = ?", (job_id,)
+            ).fetchone()
+        if exists is None:
+            raise JobNotFoundError(job_id)
+        return False
+
+    def reap_stale_jobs(self, now: str, timeout_seconds: float) -> int:
+        """Fail running jobs whose last heartbeat (or legacy updated_at) is stale."""
+        if timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
+        try:
+            cutoff = (
+                datetime.fromisoformat(now) - timedelta(seconds=timeout_seconds)
+            ).isoformat()
+        except (TypeError, ValueError) as exc:
+            raise ValueError("now must be an ISO-8601 timestamp") from exc
+
+        reaped = 0
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            rows = connection.execute(
+                """SELECT id, state FROM jobs
+                   WHERE state = ?
+                     AND COALESCE(heartbeat_at, updated_at) < ?
+                   ORDER BY created_at, id""",
+                (State.RUNNING.value, cutoff),
+            ).fetchall()
+            for row in rows:
+                transition(State(row["state"]), State.FAILED)
+                connection.execute(
+                    """UPDATE jobs
+                       SET state = ?, error_code = ?, updated_at = ?
+                       WHERE id = ? AND state = ?""",
+                    (State.FAILED.value, "JOB_TIMEOUT", now,
+                     row["id"], State.RUNNING.value),
+                )
+                connection.execute(
+                    """INSERT INTO job_events
+                       (id, job_id, event_type, from_state, to_state, details_json, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (str(uuid4()), row["id"], "job_lease_expired",
+                     State.RUNNING.value, State.FAILED.value,
+                     json.dumps({"error_code": "JOB_TIMEOUT"}), now),
+                )
+                reaped += 1
+        return reaped
 
     def finish_job(
         self, job_id: str, *, result: dict[str, Any] | None = None,
@@ -223,7 +298,8 @@ class JobStore:
         return {
             "id": row["id"], "workspace_id": row["workspace_id"],
             "engagement_id": row["engagement_id"], "job_type": row["job_type"],
-            "state": row["state"], "input": json.loads(row["input_json"]),
+            "state": row["state"], "attempts": row["attempts"],
+            "heartbeat_at": row["heartbeat_at"], "input": json.loads(row["input_json"]),
             "result": json.loads(row["result_json"]) if row["result_json"] else None,
             "error_code": row["error_code"], "created_at": row["created_at"],
             "updated_at": row["updated_at"],
