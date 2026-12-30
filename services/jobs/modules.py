@@ -209,6 +209,7 @@ def domain_review(data: dict[str, Any]) -> dict[str, Any]:
             raise ModuleInputError("domain review result exceeds the storage limit")
         result["findings"].pop()
         result["findings_truncated"] = True
+        result["findings_omitted"] = original_count - len(result["findings"])
     result["finding_count"] = original_count
     return result
 
