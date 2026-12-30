@@ -6,6 +6,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 from services.jobs.store import JobStore
+from services.jobs.modules import execute_scope_stub
 from services.jobs.worker import (
     _ModuleExecutionFailure, report_result_to_supabase, run_once,
 )
@@ -54,6 +55,55 @@ class WorkerTests(unittest.TestCase):
             "web_missing_hsts",
             {item["rule_id"] for item in completed["result"]["findings"]},
         )
+
+    def test_worker_runs_offline_scope_stub_with_server_validated_scope(self):
+        scope = {
+            "asset_id": "asset-lab-1", "asset_type": "lab",
+            "host": "127.0.0.1", "allowed_ports": [],
+            "window": {}, "max_requests": 100, "requests_per_second": 2,
+        }
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000087",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="domain_review",
+            input_data={"__pforge_stub__": True, "__pforge_scope": scope},
+        )
+        self.assertTrue(run_once(self.store))
+        completed = self.store.get_job(job["id"])
+        self.assertEqual(completed["state"], "succeeded")
+        self.assertEqual(completed["result"], {
+            "module": "offline_scope_stub", "status": "completed",
+            "asset_id": "asset-lab-1", "asset_type": "lab",
+            "fixed_result": True, "network_requests": 0,
+        })
+
+    def test_scope_stub_never_constructs_a_request_or_socket(self):
+        import socket
+        with patch("urllib.request.Request") as request_constructor, \\
+             patch("urllib.request.urlopen") as urlopen, \\
+             patch("socket.create_connection") as create_connection, \\
+             patch("socket.socket") as socket_constructor:
+            result = execute_scope_stub({
+                "asset_id": "asset-lab-1", "asset_type": "lab",
+                "host": "127.0.0.1", "allowed_ports": [],
+                "window": {}, "max_requests": 100, "requests_per_second": 2,
+            })
+        self.assertEqual(result["network_requests"], 0)
+        request_constructor.assert_not_called()
+        urlopen.assert_not_called()
+        create_connection.assert_not_called()
+        socket_constructor.assert_not_called()
+
+    def test_worker_refreshes_lease_during_module_execution(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000086",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="report_generation", input_data={"findings": []})
+        with patch("services.jobs.worker.HEARTBEAT_INTERVAL_SECONDS", 0), \\
+             patch.object(self.store, "heartbeat", wraps=self.store.heartbeat) as heartbeat:
+            self.assertTrue(run_once(self.store))
+        self.assertGreaterEqual(heartbeat.call_count, 1)
+        self.assertEqual(self.store.get_job(job["id"])["state"], "succeeded")
 
     def test_worker_can_process_only_the_requested_job_type(self):
         sarif = self.store.create_dispatched_job(
