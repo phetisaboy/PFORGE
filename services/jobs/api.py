@@ -19,13 +19,6 @@ from .service_auth import AuthenticationError, ReplayStore, verify_keyring_reque
 from .store import JobNotFoundError, JobStore
 from .engines import list_engines
 
-class JobCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    workspace_id: UUID
-    engagement_id: UUID
-    job_type: JobType
-    input: dict[str, Any] = Field(default_factory=dict)
-
 class DispatchEnvelope(BaseModel):
     model_config = ConfigDict(extra="forbid")
     job_id: UUID
@@ -113,19 +106,6 @@ def enforce_local_only_runtime() -> None:
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "pforge-job-service"}
-
-@app.post("/jobs", response_model=JobResponse, status_code=201)
-def create_job(payload: JobCreate) -> dict[str, Any]:
-    try:
-        input_size = serialized_input_size(payload.input)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    if input_size > MAX_INPUT_BYTES:
-        raise HTTPException(status_code=413, detail="Job input exceeds 64 KiB")
-    return store.create_job(
-        workspace_id=str(payload.workspace_id),
-        engagement_id=str(payload.engagement_id),
-        job_type=payload.job_type, input_data=payload.input)
 
 @app.get("/jobs", response_model=list[JobResponse])
 def list_jobs(workspace_id: UUID, limit: int = Query(default=50, ge=1, le=100)) -> list[dict[str, Any]]:
