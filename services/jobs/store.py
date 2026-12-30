@@ -148,16 +148,17 @@ class JobStore:
             )
         return self.get_job(job_id)
 
-    def claim_next_job(self) -> dict[str, Any] | None:
-        """Atomically claim one queued job, up to the configured attempt limit."""
+    def claim_next_job(self, job_type: str | None = None) -> dict[str, Any] | None:
+        """Atomically claim one queued job, optionally restricted to one job type."""
         now = utc_now()
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 """SELECT * FROM jobs
                    WHERE state = ? AND attempts < ?
+                     AND (? IS NULL OR job_type = ?)
                    ORDER BY created_at, id LIMIT 1""",
-                (State.QUEUED.value, MAX_ATTEMPTS),
+                (State.QUEUED.value, MAX_ATTEMPTS, job_type, job_type),
             ).fetchone()
             if row is None:
                 return None
