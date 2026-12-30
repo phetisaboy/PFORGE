@@ -1,11 +1,13 @@
 import json
 import os
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 from pathlib import Path
 
 from services.jobs.store import JobStore
+from services.jobs.lab_stub import execute_lab_stub
 from services.jobs.modules import execute_scope_stub
 from services.jobs.worker import (
     _ModuleExecutionFailure, report_result_to_supabase, run_once,
@@ -14,6 +16,12 @@ from services.jobs.service_auth import ReplayStore, verify_request
 
 WORKSPACE = "00000000-0000-4000-8000-000000000001"
 ENGAGEMENT = "00000000-0000-4000-8000-000000000002"
+
+
+
+def _slow_executor(job_type, input_data):
+    time.sleep(0.25)
+    return {"module": "slow_test_executor", "status": "completed"}
 
 
 class WorkerTests(unittest.TestCase):
@@ -227,6 +235,47 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(completed["state"], "failed")
         self.assertEqual(completed["error_code"], "INVALID_MODULE_INPUT")
 
+
+
+    def test_offline_lab_stub_pipeline_uses_validated_scope_and_constructs_no_request(self):
+        scope = {
+            "asset_id": "00000000-0000-4000-8000-000000000123",
+            "asset_type": "lab",
+            "host": "127.0.0.1",
+            "allowed_ports": [8080],
+            "starts_at": None,
+            "ends_at": None,
+            "max_requests": 20,
+            "requests_per_second": 2.0,
+        }
+        with patch("urllib.request.Request") as request_constructor:
+            direct = execute_lab_stub("domain_review", {"validated_scope": scope})
+            request_constructor.assert_not_called()
+        self.assertEqual(direct["requests_made"], 0)
+        self.assertEqual(direct["asset_id"], scope["asset_id"])
+
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000121",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="domain_review", input_data={"validated_scope": scope})
+        self.assertTrue(run_once(self.store, executor=execute_lab_stub))
+        completed = self.store.get_job(job["id"])
+        self.assertEqual(completed["state"], "succeeded")
+        self.assertEqual(completed["result"]["result"], "fixed_offline_fixture")
+        self.assertEqual(completed["result"]["requests_made"], 0)
+        self.assertEqual(completed["result"]["host"], "127.0.0.1")
+
+    def test_worker_heartbeats_while_child_process_is_running(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000122",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="domain_review", input_data={})
+        with patch("services.jobs.worker.HEARTBEAT_INTERVAL_SECONDS", 0.02), patch.object(
+            self.store, "heartbeat", wraps=self.store.heartbeat
+        ) as heartbeat:
+            self.assertTrue(run_once(self.store, executor=_slow_executor))
+        self.assertGreaterEqual(heartbeat.call_count, 1)
+        self.assertEqual(self.store.get_job(job["id"])["state"], "succeeded")
 
 if __name__ == "__main__":
     unittest.main()
