@@ -62,14 +62,16 @@ function publicNetworkAddress(host: string): boolean {
 }
 
 function validDomain(host: string): boolean {
-  return host.length <= 253
-    && /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/i.test(host)
+  const labels = host.split(".");
+  return host.length <= 253 && labels.length >= 2
+    && labels.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))
+    && /^[a-z]{2,63}$/i.test(labels[labels.length - 1])
     && host.toLowerCase() !== "localhost"
     && !host.toLowerCase().endsWith(".localhost");
 }
 
 function validInstant(value: unknown): string {
-  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) {
+  if (typeof value !== "string" || !/(Z|[+-]\\d{2}:\\d{2})$/i.test(value) || !Number.isFinite(Date.parse(value))) {
     throw new ScopeValidationError("WINDOW_INVALID");
   }
   return new Date(value).toISOString();
@@ -87,7 +89,9 @@ export async function resolveAndValidateScope(
   if (Object.keys(scope).some((key) => !allowedKeys.has(key))) {
     throw new ScopeValidationError("SCOPE_FIELDS_INVALID");
   }
-  if (typeof scope.asset_id !== "string") throw new ScopeValidationError("SCOPE_REQUIRED");
+  if (typeof scope.asset_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(scope.asset_id)) {
+    throw new ScopeValidationError("SCOPE_REQUIRED");
+  }
 
   const service = createServiceRoleClient();
   const { data: asset, error: assetError } = await service
@@ -136,7 +140,11 @@ export async function resolveAndValidateScope(
         || !auth.verified_at || !auth.verified_by) {
       throw new ScopeValidationError("AUTHORIZATION_UNVERIFIED");
     }
-    if (!auth.expires_at || Date.parse(auth.expires_at) <= Date.now()) {
+    const verifiedAt = Date.parse(auth.verified_at);
+    if (!Number.isFinite(verifiedAt) || verifiedAt > Date.now()) {
+      throw new ScopeValidationError("AUTHORIZATION_UNVERIFIED");
+    }
+    if (!auth.expires_at || !Number.isFinite(Date.parse(auth.expires_at)) || Date.parse(auth.expires_at) <= Date.now()) {
       throw new ScopeValidationError("AUTHORIZATION_EXPIRED");
     }
   }
