@@ -86,12 +86,35 @@ def build_validated_scope(
             raise ScopeRefusal("OUT_OF_SCOPE_ASSET_TYPE") from exc
         if not address.is_global:
             raise ScopeRefusal("OUT_OF_SCOPE_ASSET_TYPE")
+    elif asset_type == "domain":
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            labels = host.rstrip(".").split(".")
+            if len(labels) < 2 or any(
+                not label or len(label) > 63
+                or not label[0].isalnum() or not label[-1].isalnum()
+                or any(not (char.isalnum() or char == "-") for char in label)
+                for label in labels
+            ):
+                raise ScopeRefusal("OUT_OF_SCOPE_ASSET_TYPE")
+        else:
+            raise ScopeRefusal("OUT_OF_SCOPE_ASSET_TYPE")
+    else:
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            address = None
+        if address is not None and not address.is_global:
+            raise ScopeRefusal("OUT_OF_SCOPE_ASSET_TYPE")
 
     ports_raw = asset.get("allowed_ports") or []
     if not isinstance(ports_raw, list) or any(
         not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535
         for port in ports_raw
     ):
+        raise ScopeRefusal("PORT_NOT_ALLOWED")
+    if asset_type != "network_host" and ports_raw:
         raise ScopeRefusal("PORT_NOT_ALLOWED")
     ports = tuple(sorted(set(ports_raw)))
 
@@ -100,15 +123,23 @@ def build_validated_scope(
             raise ScopeRefusal("AUTHORIZATION_REQUIRED")
         if authorization.get("asset_id") != asset.get("id"):
             raise ScopeRefusal("AUTHORIZATION_ASSET_MISMATCH")
+        if asset.get("workspace_id") is not None and authorization.get("workspace_id") != asset.get("workspace_id"):
+            raise ScopeRefusal("AUTHORIZATION_ASSET_MISMATCH")
         if authorization.get("revoked_at") is not None:
             raise ScopeRefusal("AUTHORIZATION_REVOKED")
+        if authorization.get("method") == "signed_letter" or authorization.get("authorized_by_letter") is True:
+            raise ScopeRefusal("AUTHORIZATION_REQUIRES_MANUAL_REVIEW")
+        if authorization.get("method") not in {
+            "dns_txt", "http_token", "ssh_host_key", "cloud_role", "github_identity"
+        }:
+            raise ScopeRefusal("AUTHORIZATION_UNVERIFIED")
+        verified_at = authorization.get("verified_at")
+        if not isinstance(verified_at, str) or not verified_at or not authorization.get("verified_by"):
+            raise ScopeRefusal("AUTHORIZATION_UNVERIFIED")
+        if _instant(verified_at) > now.astimezone(timezone.utc):
+            raise ScopeRefusal("AUTHORIZATION_UNVERIFIED")
         if authorization.get("expires_at") is None:
             raise ScopeRefusal("AUTHORIZATION_EXPIRED")
-        if authorization.get("method") == "signed_letter":
-            raise ScopeRefusal("AUTHORIZATION_REQUIRES_MANUAL_REVIEW")
-        verified_at = authorization.get("verified_at")
-        if not isinstance(verified_at, str) or not verified_at:
-            raise ScopeRefusal("AUTHORIZATION_UNVERIFIED")
         if _instant(authorization["expires_at"]) <= now.astimezone(timezone.utc):
             raise ScopeRefusal("AUTHORIZATION_EXPIRED")
 
