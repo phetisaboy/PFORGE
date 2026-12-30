@@ -59,6 +59,21 @@ class JobStoreTests(unittest.TestCase):
                 job_id=job_id, workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
                 job_type="document_review", input_data={"source_text": "changed"})
 
+    def test_finish_job_records_only_exception_class_in_event_details(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000090",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={})
+        self.store.claim_next_job()
+        self.store.finish_job(
+            job["id"], error_code="MODULE_EXECUTION_FAILED",
+            error_class="RuntimeError")
+        details = self.store.list_events(job["id"])[-1]["details"]
+        self.assertEqual(details, {
+            "error_code": "MODULE_EXECUTION_FAILED",
+            "exception_class": "RuntimeError",
+        })
+
     def test_claim_increments_attempts_and_stamps_heartbeat(self):
         job = self.store.create_dispatched_job(
             job_id="00000000-0000-4000-8000-000000000098",
