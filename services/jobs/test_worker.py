@@ -8,7 +8,7 @@ from pathlib import Path
 
 from services.jobs.store import JobStore
 from services.jobs.lab_stub import execute_lab_stub
-from services.jobs.modules import execute_scope_stub
+from services.jobs.lab_stub import execute_lab_stub
 from services.jobs.worker import (
     _ModuleExecutionFailure, report_result_to_supabase, run_once,
 )
@@ -91,12 +91,12 @@ class WorkerTests(unittest.TestCase):
              patch("urllib.request.urlopen") as urlopen, \\
              patch("socket.create_connection") as create_connection, \\
              patch("socket.socket") as socket_constructor:
-            result = execute_scope_stub({
+            result = execute_lab_stub("domain_review", {"validated_scope": {
                 "asset_id": "asset-lab-1", "asset_type": "lab",
                 "host": "127.0.0.1", "allowed_ports": [],
                 "window": {}, "max_requests": 100, "requests_per_second": 2,
-            })
-        self.assertEqual(result["network_requests"], 0)
+            }})
+        self.assertEqual(result["requests_made"], 0)
         request_constructor.assert_not_called()
         urlopen.assert_not_called()
         create_connection.assert_not_called()
