@@ -11,20 +11,18 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 from uuid import uuid4
-from typing import Any, Callable, Callable
+from typing import Any, Callable
 
 from .lifecycle import JOB_TYPES
 from .modules import execute_module
 from .lab_stub import execute_lab_stub
 from .service_auth import sign_request
-from .store import JobStore, utc_now, utc_now
+from .store import JobStore, utc_now
 
 
 RESULT_PATH = "/api/internal/assessment-jobs/result"
 
 MODULE_TIMEOUT_SECONDS = 30.0
-HEARTBEAT_INTERVAL_SECONDS = 7.5
-STALE_JOB_TIMEOUT_SECONDS = 45.0
 HEARTBEAT_INTERVAL_SECONDS = 5.0
 JOB_LEASE_TIMEOUT_SECONDS = 45.0
 
@@ -42,14 +40,18 @@ class _LeaseLost(Exception):
     pass
 
 
-def _execute_module_child(connection, job_type: str, input_data: dict[str, Any]) -> None:
+def _execute_module_child(
+    connection, job_type: str, input_data: dict[str, Any],
+    executor: Callable[[str, dict[str, Any]], dict[str, Any]],
+) -> None:
     """Execute one offline module in an isolated child process."""
     try:
+        if "__pforge_scope" in input_data:
+            input_data["validated_scope"] = input_data.pop("__pforge_scope")
         if input_data.pop("__pforge_stub__", False):
-            validated_scope = input_data.pop("__pforge_scope", None)
-            result = execute_lab_stub(job_type, {"validated_scope": validated_scope})
+            result = execute_lab_stub(job_type, input_data)
         else:
-            result = execute_module(job_type, input_data)
+            result = executor(job_type, input_data)
         connection.send(("ok", result))
     except Exception as exc:
         # Only the exception class crosses the process boundary. Never send
@@ -61,6 +63,7 @@ def _execute_module_child(connection, job_type: str, input_data: dict[str, Any])
 
 def _execute_with_deadline(
     job_type: str, input_data: dict[str, Any],
+    executor: Callable[[str, dict[str, Any]], dict[str, Any]] = execute_module,
     heartbeat: Callable[[], bool] | None = None,
 ) -> dict[str, Any]:
     """Run an offline module with a deadline and refresh its lease while active."""
@@ -197,12 +200,9 @@ def run_once(
         return False
     try:
         result = _execute_with_deadline(
-            job["job_type"], job["input"],
+            job["job_type"], job["input"], executor=executor,
             heartbeat=lambda: store.heartbeat(job["id"]),
         )
-    except _LeaseLost:
-        # Another worker/reaper owns recovery after the lease has been lost.
-        return True
     except _LeaseLost:
         # Another worker or the reaper owns the job now. Do not overwrite its state.
         return True
@@ -234,7 +234,6 @@ def run_forever(
     store: JobStore, poll_seconds: float = 1.0, job_type: str | None = None
 ) -> None:
     while True:
-        store.reap_stale_jobs(utc_now(), timeout_seconds=STALE_JOB_TIMEOUT_SECONDS)
         if not run_once(store, job_type=job_type):
             time.sleep(poll_seconds)
 
