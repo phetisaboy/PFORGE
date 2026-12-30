@@ -34,7 +34,7 @@ PFORGE is an AI-assisted security workspace for teams and individuals managing a
 
 The goal is to make security work easier to track, explain and improve — from the first engagement record to the final report.
 
-> **Current capability:** PFORGE's AI workflow reviews saved engagement records and documentation supplied by the user. It does not currently run live penetration tests, scan targets, or execute exploits.
+> **Current capability:** PFORGE's AI workflow reviews saved engagement records and documentation supplied by the user. It does not currently run live penetration tests, scan targets, or execute exploits. Assessment jobs are only accepted against a registered asset in the workspace, and the authorization is checked at submission and again right before the worker runs it.
 
 ## What PFORGE helps you do
 
@@ -126,6 +126,8 @@ An AI-generated finding is not automatically a validated vulnerability. Validati
 | Database | Supabase Postgres and Row Level Security |
 | AI review | DeepSeek API through server-side routes |
 | Quality and security | ESLint, production build, GitHub Actions and CodeQL |
+| Job service | Python, FastAPI, local worker, SQLite job store |
+| Tests | Python unittest for the job service, plus ESLint, production build and CodeQL in CI |
 
 ## Quick start
 
@@ -180,6 +182,44 @@ npm run dev
 
 Open the local address printed by Next.js.
 
+### 6. Run the local job service and worker
+
+From the repository root, create the Python environment and install the job-service dependencies:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+py -m pip install -r services/jobs/requirements.txt
+```
+
+Use the same local SQLite paths in the API and worker terminals:
+
+```powershell
+$env:PFORGE_JOBS_DB = "services/jobs/pforge_jobs.sqlite3"
+$env:PFORGE_REPLAY_DB = "services/jobs/pforge_replay.sqlite3"
+```
+
+Start the API in one terminal:
+
+```powershell
+py -m uvicorn services.jobs.api:app --host 127.0.0.1 --port 8010
+```
+
+Start the worker in a second terminal:
+
+```powershell
+$env:PFORGE_JOBS_DB = "services/jobs/pforge_jobs.sqlite3"
+py -m services.jobs.worker --database $env:PFORGE_JOBS_DB
+```
+
+Run the job-service tests from the repository root:
+
+```powershell
+py -m unittest discover -s services/jobs -p "test_*.py" -v
+```
+
+The local job service accepts loopback connections only. Assessment jobs are created in the authenticated Supabase queue and handed off to the local service; there is no local `POST /jobs` creation endpoint.
+
 ### Run quality checks
 
 From the `frontend` directory:
@@ -197,14 +237,15 @@ The smoke test requires the relevant environment and services to be configured. 
 PFORGE is intended for lawful, authorized security work.
 
 - Use it only with systems, records and information you are permitted to assess.
-- An authorization confirmation is a user attestation; PFORGE does not independently verify legal authority.
+- Ownership has to be proven before a job runs: the workspace registers the asset, and the server verifies the claim, by a DNS TXT record, a token file on the web server, an SSH banner challenge, a cloud role or a GitHub identity depending on asset type. A check whose integration is not built yet fails closed. A signed authorization letter from the asset owner is recorded as letter-authorized and is never shown as verified.
 - The current AI review workflow analyzes saved records and supplied documentation. It does not contact targets or perform live scanning or exploitation.
 - Plans, reports and findings must not be represented as proof that a live penetration test was performed.
-- Any future assessment execution capability requires separate isolated infrastructure, strict scope controls, human approval gates, audit logging and security review.
+- Live assessment execution needs its own isolated runtime, human approval gates, audit logging and security review. Scope validation and the authorization gate are the first pieces of that and already exist.
+- The lab asset type is for operator-owned local targets only, such as a local Juice Shop instance. It is never a licence to point PFORGE at arbitrary private addresses.
 
 ## Project status
 
-PFORGE is under active development. The current repository contains working workspace, engagement, evidence, finding, task, review-history and reporting foundations alongside modules that still need implementation or provider configuration.
+PFORGE is under active development. The current repository contains working workspace, engagement, evidence, finding, task, review-history and reporting foundations alongside modules that still need implementation or provider configuration. The scope record, asset registration, authorization gate and job lease and retry path exist for offline jobs. Live execution does not.
 
 Areas requiring further work include:
 
