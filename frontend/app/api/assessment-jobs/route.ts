@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, getVerifiedUser } from "@/lib/supabase/server";
 import { isPlainRecord, isUuid } from "@/lib/security-records";
 import { JOB_TYPES } from "@/lib/assessment-job-types";
+import { resolveAndValidateScope, ScopeValidationError } from "@/lib/asset-scope";
 
 const MAX_BODY_LENGTH = 72 * 1024;
 const MAX_METADATA_LENGTH = 64 * 1024;
@@ -102,6 +103,18 @@ export async function POST(request: NextRequest) {
     typeof idempotencyKey !== "string" || idempotencyKey.length < 8 || idempotencyKey.length > 128
   )) {
     return fail("idempotencyKey must contain between 8 and 128 characters.", 400);
+  }
+
+  let resolvedScope = null;
+  if (jobType === "domain_review" || inputMetadata.scope !== undefined) {
+    try {
+      resolvedScope = await resolveAndValidateScope(workspaceId, inputMetadata.scope);
+    } catch (error) {
+      if (error instanceof ScopeValidationError) {
+        return NextResponse.json({ error: error.code, code: error.code }, { status: 422, headers: PRIVATE_HEADERS });
+      }
+      return fail("Asset scope validation is unavailable.", 503);
+    }
   }
 
   const supabase = await createClient();
