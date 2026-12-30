@@ -37,6 +37,16 @@ class ScopePolicyTests(unittest.TestCase):
                 )
             self.assertEqual(caught.exception.code, "OUT_OF_SCOPE_ASSET_TYPE")
 
+    def test_max_requests_must_be_a_positive_integer(self):
+        for value in (0.5, 1.5, True):
+            with self.subTest(value=value), self.assertRaises(ScopeRefusal) as caught:
+                build_validated_scope(
+                    asset={"id": "asset-lab-1", "asset_type": "lab", "identifier": "127.0.0.1", "allowed_ports": []},
+                    authorization=None, request_scope={"asset_id": "asset-lab-1", "max_requests": value},
+                    now=NOW, max_requests_cap=100, requests_per_second_cap=5,
+                )
+            self.assertEqual(caught.exception.code, "THROTTLE_INVALID")
+
     def test_non_lab_requires_server_verified_authorization(self):
         with self.assertRaises(ScopeRefusal) as caught:
             build_validated_scope(
