@@ -1,5 +1,15 @@
 """Pure job lifecycle rules. Persistence and authorization belong to the caller."""
 from enum import Enum
+from typing import Literal
+
+
+JOB_TYPES = (
+    "document_review",
+    "sarif_import",
+    "report_generation",
+    "domain_review",
+)
+JobType = Literal.__getitem__(JOB_TYPES)
 
 
 class State(str, Enum):
