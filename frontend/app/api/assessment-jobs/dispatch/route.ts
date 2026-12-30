@@ -2,9 +2,9 @@ import { createHash, createHmac, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, getVerifiedUser } from "@/lib/supabase/server";
 import { isPlainRecord, isUuid } from "@/lib/security-records";
+import { JOB_TYPES } from "@/lib/assessment-job-types";
 
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
-const JOB_TYPES = ["document_review", "sarif_import", "report_generation", "domain_review"] as const;
 
 function fail(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers: PRIVATE_HEADERS });
