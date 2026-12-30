@@ -221,21 +221,27 @@ class JobStore:
                 (State.RUNNING.value, cutoff),
             ).fetchall()
             for row in rows:
-                transition(State(row["state"]), State.FAILED)
+                attempts_row = connection.execute(
+                    "SELECT attempts FROM jobs WHERE id = ?", (row["id"],)
+                ).fetchone()
+                attempts = int(attempts_row["attempts"]) if attempts_row else MAX_ATTEMPTS
+                target = State.QUEUED if attempts < MAX_ATTEMPTS else State.FAILED
+                transition(State(row["state"]), target)
+                error_code = None if target == State.QUEUED else "JOB_TIMEOUT"
                 connection.execute(
                     """UPDATE jobs
-                       SET state = ?, error_code = ?, updated_at = ?
+                       SET state = ?, error_code = ?, heartbeat_at = NULL, updated_at = ?
                        WHERE id = ? AND state = ?""",
-                    (State.FAILED.value, "JOB_TIMEOUT", now,
-                     row["id"], State.RUNNING.value),
+                    (target.value, error_code, now, row["id"], State.RUNNING.value),
                 )
                 connection.execute(
                     """INSERT INTO job_events
                        (id, job_id, event_type, from_state, to_state, details_json, created_at)
                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
                     (str(uuid4()), row["id"], "job_lease_expired",
-                     State.RUNNING.value, State.FAILED.value,
-                     json.dumps({"error_code": "JOB_TIMEOUT"}), now),
+                     State.RUNNING.value, target.value,
+                     json.dumps({"error_code": error_code, "retry": target == State.QUEUED,
+                                 "attempts": attempts}), now),
                 )
                 reaped += 1
         return reaped
