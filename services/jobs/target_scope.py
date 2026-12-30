@@ -8,13 +8,12 @@ from __future__ import annotations
 import ipaddress
 import re
 from datetime import datetime, timezone
-from datetime import datetime, timezone
 from dataclasses import asdict, dataclass
 from typing import Literal
 from urllib.parse import urlsplit
 
 
-AssetType = Literal["web", "api", "network_host", "cloud_resource", "repository"]
+AssetType = Literal["web", "api", "network_host", "cloud_resource", "repository", "lab"]
 _SCOPE_ID = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._:-]{2,127}$")
 
 
@@ -89,6 +88,28 @@ def canonicalize_target(asset_type: AssetType, target: str) -> str:
             return str(ipaddress.ip_address(raw))
         except ValueError as exc:
             raise ScopeError("Network host must be a single IPv4 or IPv6 address") from exc
+    if asset_type == "lab":
+        if "/" in raw:
+            raise ScopeError("Lab assets must be a single IP address")
+        try:
+            address = ipaddress.ip_address(raw)
+        except ValueError as exc:
+            raise ScopeError("Lab assets must use an explicit private or loopback IP address") from exc
+        if address.version == 4:
+            allowed = (
+                address.is_loopback or address.is_link_local
+                or address in ipaddress.ip_network("10.0.0.0/8")
+                or address in ipaddress.ip_network("172.16.0.0/12")
+                or address in ipaddress.ip_network("192.168.0.0/16")
+            )
+        else:
+            allowed = (
+                address.is_loopback or address.is_link_local
+                or address in ipaddress.ip_network("fc00::/7")
+            )
+        if not allowed:
+            raise ScopeError("Lab assets must use a private, loopback, or link-local IP address")
+        return str(address)
     if asset_type in ("cloud_resource", "repository"):
         if any(ch in raw for ch in ("\n", "\r", "\x00")):
             raise ScopeError("Target identifier contains invalid control characters")
