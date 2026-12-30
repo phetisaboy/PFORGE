@@ -74,7 +74,10 @@ def canonicalize_target(asset_type: AssetType, target: str) -> str:
         if not host or host == "localhost" or host.endswith(".localhost"):
             raise ScopeError("Localhost is not a registrable assessment target")
         try:
-            host = str(ipaddress.ip_address(host))
+            parsed_address = ipaddress.ip_address(host)
+            if not parsed_address.is_global:
+                raise ScopeError("Public web/API targets cannot use private or non-routable IP addresses")
+            host = str(parsed_address)
         except ValueError:
             labels = host.split(".")
             if len(labels) < 2 or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part) for part in labels):
@@ -85,9 +88,12 @@ def canonicalize_target(asset_type: AssetType, target: str) -> str:
         if "/" in raw:
             raise ScopeError("Register a single IP address, not a network range")
         try:
-            return str(ipaddress.ip_address(raw))
+            address = ipaddress.ip_address(raw)
         except ValueError as exc:
             raise ScopeError("Network host must be a single IPv4 or IPv6 address") from exc
+        if not address.is_global:
+            raise ScopeError("Public network hosts must use globally routable IP addresses")
+        return str(address)
     if asset_type == "lab":
         if "/" in raw:
             raise ScopeError("Lab assets must be a single IP address")
