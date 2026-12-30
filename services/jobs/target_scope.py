@@ -75,13 +75,14 @@ def canonicalize_target(asset_type: AssetType, target: str) -> str:
             raise ScopeError("Localhost is not a registrable assessment target")
         try:
             parsed_address = ipaddress.ip_address(host)
-            if not parsed_address.is_global:
-                raise ScopeError("Public web/API targets cannot use private or non-routable IP addresses")
-            host = str(parsed_address)
         except ValueError:
             labels = host.split(".")
             if len(labels) < 2 or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part) for part in labels):
                 raise ScopeError("Target hostname is invalid")
+        else:
+            if not parsed_address.is_global:
+                raise ScopeError("Public web/API targets cannot use private or non-routable IP addresses")
+            host = str(parsed_address)
         default_port = 443
         return f"https://{host}" + (f":{port}" if port and port != default_port else "")
     if asset_type == "network_host":
