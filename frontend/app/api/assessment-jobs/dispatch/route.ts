@@ -88,7 +88,11 @@ export async function POST(request: NextRequest) {
     job_type: job.job_type,
     input: {
       ...job.input_metadata,
-      ...(validatedScope ? { __pforge_scope: validatedScope } : {}),
+      ...(validatedScope ? {
+        __pforge_scope: validatedScope,
+        ...(job.job_type === "domain_review" && validatedScope.asset_type === "lab"
+          ? { __pforge_stub__: true } : {}),
+      } : {}),
     },
   };
   const payload = JSON.stringify(envelope);
