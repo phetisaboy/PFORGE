@@ -1,3 +1,4 @@
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -58,6 +59,128 @@ class JobStoreTests(unittest.TestCase):
             self.store.create_dispatched_job(
                 job_id=job_id, workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
                 job_type="document_review", input_data={"source_text": "changed"})
+
+    def test_finish_job_records_only_exception_class_in_event_details(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000090",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={})
+        self.store.claim_next_job()
+        self.store.finish_job(
+            job["id"], error_code="MODULE_EXECUTION_FAILED",
+            error_class="RuntimeError")
+        details = self.store.list_events(job["id"])[-1]["details"]
+        self.assertEqual(details, {
+            "error_code": "MODULE_EXECUTION_FAILED",
+            "exception_class": "RuntimeError",
+        })
+
+    def test_error_class_rejects_exception_message_text(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000089",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={})
+        self.store.claim_next_job()
+        with self.assertRaisesRegex(ValueError, "class name"):
+            self.store.finish_job(
+                job["id"], error_code="MODULE_EXECUTION_FAILED",
+                error_class="RuntimeError: sensitive message")
+
+    def test_claim_increments_attempts_and_stamps_heartbeat(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000098",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={})
+        claimed = self.store.claim_next_job()
+        self.assertEqual(claimed["id"], job["id"])
+        self.assertEqual(claimed["attempts"], 1)
+        self.assertIsNotNone(claimed["heartbeat_at"])
+
+    def test_heartbeat_refreshes_running_job_lease(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000097",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={})
+        self.store.claim_next_job()
+        before = self.store.get_job(job["id"])["heartbeat_at"]
+        self.assertTrue(self.store.heartbeat(job["id"]))
+        self.assertGreaterEqual(self.store.get_job(job["id"])["heartbeat_at"], before)
+
+    def test_reaper_fails_running_job_with_stale_heartbeat(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000096",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={})
+        self.store.claim_next_job()
+        now = "2030-01-01T00:10:00+00:00"
+        with self.store._connect() as connection:
+            connection.execute(
+                "UPDATE jobs SET heartbeat_at = ? WHERE id = ?",
+                ("2030-01-01T00:00:00+00:00", job["id"]))
+        self.assertEqual(self.store.reap_stale_jobs(now, 60), 1)
+        failed = self.store.get_job(job["id"])
+        self.assertEqual(failed["state"], "failed")
+        self.assertEqual(failed["error_code"], "JOB_TIMEOUT")
+
+    def test_claim_does_not_exceed_three_attempts(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000095",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={})
+        for expected in (1, 2, 3):
+            with self.store._connect() as connection:
+                connection.execute(
+                    "UPDATE jobs SET state = 'queued' WHERE id = ?", (job["id"],))
+            claimed = self.store.claim_next_job()
+            self.assertEqual(claimed["attempts"], expected)
+        with self.store._connect() as connection:
+            connection.execute(
+                "UPDATE jobs SET state = 'queued' WHERE id = ?", (job["id"],))
+        self.assertIsNone(self.store.claim_next_job())
+
+    def test_claim_can_be_limited_to_one_job_type(self):
+        sarif = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000094",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="sarif_import", input_data={})
+        document = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000093",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={})
+        claimed = self.store.claim_next_job(job_type="document_review")
+        self.assertEqual(claimed["id"], document["id"])
+        self.assertEqual(self.store.get_job(sarif["id"])["state"], "queued")
+
+    def test_existing_database_is_upgraded_with_lease_columns(self):
+        with tempfile.TemporaryDirectory() as temp:
+            database = Path(temp) / "legacy.sqlite3"
+            with sqlite3.connect(database) as connection:
+                connection.execute("""
+                    CREATE TABLE jobs (
+                        id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL,
+                        engagement_id TEXT NOT NULL, job_type TEXT NOT NULL,
+                        state TEXT NOT NULL, input_json TEXT NOT NULL,
+                        result_json TEXT, error_code TEXT,
+                        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+                    )
+                """)
+                connection.execute(
+                    """INSERT INTO jobs
+                       (id, workspace_id, engagement_id, job_type, state,
+                        input_json, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    ("legacy-job", WORKSPACE, ENGAGEMENT, "document_review",
+                     "queued", "{}", "2026-01-01T00:00:00+00:00",
+                     "2026-01-01T00:00:00+00:00"),
+                )
+            upgraded = JobStore(database)
+            with upgraded._connect() as connection:
+                columns = {
+                    row["name"] for row in connection.execute("PRAGMA table_info(jobs)")
+                }
+            self.assertIn("attempts", columns)
+            self.assertIn("heartbeat_at", columns)
+            self.assertEqual(upgraded.get_job("legacy-job")["attempts"], 0)
 
     def test_unknown_job_raises(self):
         with self.assertRaises(JobNotFoundError):

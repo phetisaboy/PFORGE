@@ -6,7 +6,9 @@ from unittest.mock import patch
 from pathlib import Path
 
 from services.jobs.store import JobStore
-from services.jobs.worker import report_result_to_supabase, run_once
+from services.jobs.worker import (
+    _ModuleExecutionFailure, report_result_to_supabase, run_once,
+)
 from services.jobs.service_auth import ReplayStore, verify_request
 
 WORKSPACE = "00000000-0000-4000-8000-000000000001"
@@ -52,6 +54,19 @@ class WorkerTests(unittest.TestCase):
             "web_missing_hsts",
             {item["rule_id"] for item in completed["result"]["findings"]},
         )
+
+    def test_worker_can_process_only_the_requested_job_type(self):
+        sarif = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000092",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="sarif_import", input_data={"sarif": {"runs": []}})
+        document = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000091",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="report_generation", input_data={"findings": []})
+        self.assertTrue(run_once(self.store, job_type="report_generation"))
+        self.assertEqual(self.store.get_job(document["id"])["state"], "succeeded")
+        self.assertEqual(self.store.get_job(sarif["id"])["state"], "queued")
 
     def test_result_callback_is_signed_and_uses_fixed_local_endpoint(self):
         secret = "a" * 64
@@ -113,6 +128,45 @@ class WorkerTests(unittest.TestCase):
                     "id": "job", "workspace_id": WORKSPACE, "state": "succeeded",
                     "result": {}, "error_code": None,
                 })
+
+    def test_worker_records_exception_class_without_message_or_input(self):
+        job = self.store.create_job(
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={"private_input": "do not store this"})
+        self.store.approve_job_for_test_only(job["id"])
+        self.assertTrue(run_once(self.store))
+        events = self.store.list_events(job["id"])
+        details = events[-1]["details"]
+        self.assertEqual(details["exception_class"], "ModuleInputError")
+        self.assertNotIn("message", details)
+        self.assertNotIn("private_input", json.dumps(details))
+
+    def test_worker_times_out_module_and_records_timeout_class(self):
+        job = self.store.create_job(
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="report_generation", input_data={"findings": []})
+        self.store.approve_job_for_test_only(job["id"])
+        with patch("services.jobs.worker.MODULE_TIMEOUT_SECONDS", 0.001):
+            self.assertTrue(run_once(self.store))
+        completed = self.store.get_job(job["id"])
+        self.assertEqual(completed["error_code"], "MODULE_TIMEOUT")
+        details = self.store.list_events(job["id"])[-1]["details"]
+        self.assertEqual(details["exception_class"], "TimeoutError")
+
+    def test_worker_maps_unexpected_exception_class_to_execution_failed(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000088",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="document_review", input_data={"fixture": True})
+        with patch(
+            "services.jobs.worker._execute_with_deadline",
+            side_effect=_ModuleExecutionFailure("RuntimeError"),
+        ):
+            self.assertTrue(run_once(self.store))
+        completed = self.store.get_job(job["id"])
+        self.assertEqual(completed["error_code"], "MODULE_EXECUTION_FAILED")
+        details = self.store.list_events(job["id"])[-1]["details"]
+        self.assertEqual(details["exception_class"], "RuntimeError")
 
     def test_worker_records_bounded_failure_code(self):
         job = self.store.create_job(workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,

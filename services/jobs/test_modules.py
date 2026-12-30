@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from services.jobs.modules import ModuleInputError, execute_module
 
 
@@ -60,6 +61,29 @@ class OfflineModuleTests(unittest.TestCase):
                 self.assertEqual(result["analysis_mode"], "offline_artifact_review")
                 self.assertFalse(result["validated"])
                 self.assertTrue(all(item["validated"] is False for item in result["findings"]))
+
+    def test_domain_review_records_findings_omitted_when_storage_cap_truncates(self):
+        original_findings = [{"message": "x" * 1200} for _ in range(100)]
+        fixture_result = {
+            "engine": "web",
+            "analysis_mode": "offline_artifact_review",
+            "validated": False,
+            "findings": original_findings,
+            "finding_count": len(original_findings),
+            "limitations": [],
+        }
+        with patch("services.jobs.modules.analyze_domain", return_value=fixture_result):
+            result = execute_module("domain_review", {
+                "engine_id": "web",
+                "artifact": {"headers": {}},
+            })
+        self.assertTrue(result["findings_truncated"])
+        self.assertGreater(result["findings_omitted"], 0)
+        self.assertEqual(result["finding_count"], 100)
+        self.assertEqual(
+            len(result["findings"]) + result["findings_omitted"],
+            result["finding_count"],
+        )
 
     def test_domain_review_rejects_unknown_engine_and_bad_artifact(self):
         with self.assertRaises(ModuleInputError):

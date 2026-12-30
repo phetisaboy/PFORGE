@@ -3,6 +3,8 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import services.jobs.service_auth as service_auth
+
 from services.jobs.service_auth import (
     AuthenticationError, ReplayError, ReplayStore, sign_request, verify_keyring_request, verify_request,
 )
@@ -36,6 +38,10 @@ class ServiceAuthTests(unittest.TestCase):
             SECRET, **values, signature=signature,
             replay_store=self.store, now=BASE["timestamp"],
         )
+
+    def test_module_docstring_matches_fastapi_integration(self):
+        self.assertIn("FastAPI job service", service_auth.__doc__)
+        self.assertNotIn("not wired to FastAPI", service_auth.__doc__)
 
     def test_valid_signature_is_accepted_once(self):
         self.verify()

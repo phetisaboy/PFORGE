@@ -9,11 +9,12 @@ import json
 import os
 import time
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+from .lifecycle import JobType
 from .service_auth import AuthenticationError, ReplayStore, verify_keyring_request
 from .store import JobNotFoundError, JobStore
 from .engines import list_engines
@@ -22,7 +23,7 @@ class JobCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     workspace_id: UUID
     engagement_id: UUID
-    job_type: Literal["document_review", "sarif_import", "report_generation", "domain_review"]
+    job_type: JobType
     input: dict[str, Any] = Field(default_factory=dict)
 
 class DispatchEnvelope(BaseModel):
@@ -30,7 +31,7 @@ class DispatchEnvelope(BaseModel):
     job_id: UUID
     workspace_id: UUID
     engagement_id: UUID
-    job_type: Literal["document_review", "sarif_import", "report_generation", "domain_review"]
+    job_type: JobType
     input: dict[str, Any] = Field(default_factory=dict)
 
 

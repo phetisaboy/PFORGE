@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 import os
 import sys
 import time
@@ -12,12 +13,83 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 from typing import Any
 
-from .modules import ModuleInputError, execute_module
+from .lifecycle import JOB_TYPES
+from .modules import execute_module
 from .service_auth import sign_request
 from .store import JobStore
 
 
 RESULT_PATH = "/api/internal/assessment-jobs/result"
+
+MODULE_TIMEOUT_SECONDS = 30.0
+
+
+class _ModuleExecutionFailure(Exception):
+    def __init__(self, exception_class: str) -> None:
+        self.exception_class = exception_class
+
+
+class _ModuleDeadlineExceeded(Exception):
+    pass
+
+
+def _execute_module_child(connection, job_type: str, input_data: dict[str, Any]) -> None:
+    """Execute one offline module in an isolated child process."""
+    try:
+        connection.send(("ok", execute_module(job_type, input_data)))
+    except Exception as exc:
+        # Only the exception class crosses the process boundary. Never send
+        # exception text or the job input into event history.
+        connection.send(("error", type(exc).__name__))
+    finally:
+        connection.close()
+
+
+def _execute_with_deadline(job_type: str, input_data: dict[str, Any]) -> dict[str, Any]:
+    """Run a module in a killable process with a fixed per-job deadline."""
+    context = multiprocessing.get_context("spawn")
+    parent, child = context.Pipe(duplex=False)
+    process = context.Process(
+        target=_execute_module_child, args=(child, job_type, input_data)
+    )
+    started = False
+    try:
+        process.start()
+        started = True
+        child.close()
+        deadline = time.monotonic() + MODULE_TIMEOUT_SECONDS
+        while time.monotonic() < deadline:
+            remaining = deadline - time.monotonic()
+            if parent.poll(min(0.05, max(0.0, remaining))):
+                break
+            if not process.is_alive():
+                raise _ModuleExecutionFailure("ChildProcessError")
+        else:
+            process.terminate()
+            process.join()
+            raise _ModuleDeadlineExceeded()
+
+        try:
+            status, payload = parent.recv()
+        except EOFError as exc:
+            raise _ModuleExecutionFailure("ChildProcessError") from exc
+        process.join(timeout=1)
+        if process.is_alive():
+            process.terminate()
+            process.join()
+        if status == "error":
+            raise _ModuleExecutionFailure(str(payload))
+        if status != "ok" or not isinstance(payload, dict):
+            raise _ModuleExecutionFailure("InvalidModuleResult")
+        return payload
+    finally:
+        parent.close()
+        child.close()
+        if started and process.is_alive():
+            process.terminate()
+            process.join()
+
+
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -89,25 +161,41 @@ def _report_if_configured(job: dict[str, Any]) -> None:
         print("PFORGE result callback configuration is invalid; local result remains stored.", file=sys.stderr)
 
 
-def run_once(store: JobStore) -> bool:
-    job = store.claim_next_job()
+def run_once(store: JobStore, job_type: str | None = None) -> bool:
+    job = store.claim_next_job(job_type=job_type)
     if job is None:
         return False
     try:
-        result = execute_module(job["job_type"], job["input"])
+        result = _execute_with_deadline(job["job_type"], job["input"])
+    except _ModuleDeadlineExceeded:
+        completed = store.finish_job(
+            job["id"], error_code="MODULE_TIMEOUT", error_class="TimeoutError"
+        )
+    except _ModuleExecutionFailure as exc:
+        error_code = (
+            "INVALID_MODULE_INPUT"
+            if exc.exception_class == "ModuleInputError"
+            else "MODULE_EXECUTION_FAILED"
+        )
+        completed = store.finish_job(
+            job["id"], error_code=error_code, error_class=exc.exception_class
+        )
+    except (OSError, RuntimeError) as exc:
+        completed = store.finish_job(
+            job["id"], error_code="MODULE_EXECUTION_FAILED",
+            error_class=type(exc).__name__,
+        )
+    else:
         completed = store.finish_job(job["id"], result=result)
-    except ModuleInputError:
-        completed = store.finish_job(job["id"], error_code="INVALID_MODULE_INPUT")
-    except Exception:
-        # Do not leak source material or internal exception text into job records.
-        completed = store.finish_job(job["id"], error_code="MODULE_EXECUTION_FAILED")
     _report_if_configured(completed)
     return True
 
 
-def run_forever(store: JobStore, poll_seconds: float = 1.0) -> None:
+def run_forever(
+    store: JobStore, poll_seconds: float = 1.0, job_type: str | None = None
+) -> None:
     while True:
-        if not run_once(store):
+        if not run_once(store, job_type=job_type):
             time.sleep(poll_seconds)
 
 
@@ -115,12 +203,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run PFORGE's offline approved-job worker.")
     parser.add_argument("--database", default="pforge_jobs.sqlite3")
     parser.add_argument("--once", action="store_true")
+    parser.add_argument(
+        "--job-type", choices=JOB_TYPES, default=None,
+        help="Process only queued jobs of this type (default: all supported types).",
+    )
     args = parser.parse_args()
     store = JobStore(args.database)
     if args.once:
-        run_once(store)
+        run_once(store, job_type=args.job_type)
     else:
-        run_forever(store)
+        run_forever(store, job_type=args.job_type)
 
 
 if __name__ == "__main__":
