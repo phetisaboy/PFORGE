@@ -8,7 +8,6 @@ from pathlib import Path
 
 from services.jobs.store import JobStore
 from services.jobs.lab_stub import execute_lab_stub
-from services.jobs.lab_stub import execute_lab_stub
 from services.jobs.worker import (
     _ModuleExecutionFailure, report_result_to_supabase, run_once,
 )
@@ -80,9 +79,10 @@ class WorkerTests(unittest.TestCase):
         completed = self.store.get_job(job["id"])
         self.assertEqual(completed["state"], "succeeded")
         self.assertEqual(completed["result"], {
-            "module": "offline_scope_stub", "status": "completed",
-            "asset_id": "asset-lab-1", "asset_type": "lab",
-            "fixed_result": True, "network_requests": 0,
+            "module": "offline_lab_stub", "job_type": "domain_review",
+            "status": "completed", "asset_id": "asset-lab-1",
+            "host": "127.0.0.1", "allowed_ports": [],
+            "requests_made": 0, "result": "fixed_offline_fixture",
         })
 
     def test_scope_stub_never_constructs_a_request_or_socket(self):
