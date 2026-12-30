@@ -53,6 +53,19 @@ class WorkerTests(unittest.TestCase):
             {item["rule_id"] for item in completed["result"]["findings"]},
         )
 
+    def test_worker_can_process_only_the_requested_job_type(self):
+        sarif = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000092",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="sarif_import", input_data={"sarif": {"runs": []}})
+        document = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000091",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="report_generation", input_data={"findings": []})
+        self.assertTrue(run_once(self.store, job_type="report_generation"))
+        self.assertEqual(self.store.get_job(document["id"])["state"], "succeeded")
+        self.assertEqual(self.store.get_job(sarif["id"])["state"], "queued")
+
     def test_result_callback_is_signed_and_uses_fixed_local_endpoint(self):
         secret = "a" * 64
         captured = {}
