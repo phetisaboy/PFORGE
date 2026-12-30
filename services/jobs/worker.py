@@ -190,7 +190,8 @@ def _report_if_configured(job: dict[str, Any]) -> None:
 
 
 def run_once(
-    store: JobStore, job_type: str | None = None,
+    store: JobStore, job_type: str | None = None, *,
+    executor: Callable[[str, dict[str, Any]], dict[str, Any]] = execute_module,
 ) -> bool:
     # Reap before every claim so expired leases become retryable immediately.
     store.reap_stale_jobs(utc_now(), JOB_LEASE_TIMEOUT_SECONDS)
