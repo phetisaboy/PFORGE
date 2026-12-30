@@ -105,10 +105,9 @@ export async function POST(request: NextRequest) {
     return fail("idempotencyKey must contain between 8 and 128 characters.", 400);
   }
 
-  let resolvedScope = null;
   if (jobType === "domain_review" || inputMetadata.scope !== undefined) {
     try {
-      resolvedScope = await resolveAndValidateScope(workspaceId, inputMetadata.scope);
+      await resolveAndValidateScope(workspaceId, inputMetadata.scope);
     } catch (error) {
       if (error instanceof ScopeValidationError) {
         return NextResponse.json({ error: error.code, code: error.code }, { status: 422, headers: PRIVATE_HEADERS });
