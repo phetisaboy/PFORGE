@@ -11,17 +11,20 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 from uuid import uuid4
-from typing import Any
+from typing import Any, Callable
 
 from .lifecycle import JOB_TYPES
 from .modules import execute_module
+from .lab_stub import execute_lab_stub
 from .service_auth import sign_request
-from .store import JobStore
+from .store import JobStore, utc_now
 
 
 RESULT_PATH = "/api/internal/assessment-jobs/result"
 
 MODULE_TIMEOUT_SECONDS = 30.0
+HEARTBEAT_INTERVAL_SECONDS = 5.0
+JOB_LEASE_TIMEOUT_SECONDS = 45.0
 
 
 class _ModuleExecutionFailure(Exception):
@@ -33,10 +36,23 @@ class _ModuleDeadlineExceeded(Exception):
     pass
 
 
-def _execute_module_child(connection, job_type: str, input_data: dict[str, Any]) -> None:
+class _LeaseLost(Exception):
+    pass
+
+
+def _execute_module_child(
+    connection, job_type: str, input_data: dict[str, Any],
+    executor: Callable[[str, dict[str, Any]], dict[str, Any]],
+) -> None:
     """Execute one offline module in an isolated child process."""
     try:
-        connection.send(("ok", execute_module(job_type, input_data)))
+        if "__pforge_scope" in input_data:
+            input_data["validated_scope"] = input_data.pop("__pforge_scope")
+        if input_data.pop("__pforge_stub__", False):
+            result = execute_lab_stub(job_type, input_data)
+        else:
+            result = executor(job_type, input_data)
+        connection.send(("ok", result))
     except Exception as exc:
         # Only the exception class crosses the process boundary. Never send
         # exception text or the job input into event history.
@@ -45,12 +61,16 @@ def _execute_module_child(connection, job_type: str, input_data: dict[str, Any])
         connection.close()
 
 
-def _execute_with_deadline(job_type: str, input_data: dict[str, Any]) -> dict[str, Any]:
-    """Run a module in a killable process with a fixed per-job deadline."""
+def _execute_with_deadline(
+    job_type: str, input_data: dict[str, Any],
+    executor: Callable[[str, dict[str, Any]], dict[str, Any]] = execute_module,
+    heartbeat: Callable[[], bool] | None = None,
+) -> dict[str, Any]:
+    """Run an offline module with a deadline and refresh its lease while active."""
     context = multiprocessing.get_context("spawn")
     parent, child = context.Pipe(duplex=False)
     process = context.Process(
-        target=_execute_module_child, args=(child, job_type, input_data)
+        target=_execute_module_child, args=(child, job_type, input_data, executor)
     )
     started = False
     try:
@@ -58,9 +78,17 @@ def _execute_with_deadline(job_type: str, input_data: dict[str, Any]) -> dict[st
         started = True
         child.close()
         deadline = time.monotonic() + MODULE_TIMEOUT_SECONDS
+        next_heartbeat = time.monotonic() + HEARTBEAT_INTERVAL_SECONDS
         while time.monotonic() < deadline:
-            remaining = deadline - time.monotonic()
-            if parent.poll(min(0.05, max(0.0, remaining))):
+            now = time.monotonic()
+            if heartbeat is not None and now >= next_heartbeat:
+                if not heartbeat():
+                    process.terminate()
+                    process.join()
+                    raise _LeaseLost()
+                next_heartbeat = now + HEARTBEAT_INTERVAL_SECONDS
+            remaining = deadline - now
+            if parent.poll(min(0.1, max(0.0, remaining))):
                 break
             if not process.is_alive():
                 raise _ModuleExecutionFailure("ChildProcessError")
@@ -161,12 +189,23 @@ def _report_if_configured(job: dict[str, Any]) -> None:
         print("PFORGE result callback configuration is invalid; local result remains stored.", file=sys.stderr)
 
 
-def run_once(store: JobStore, job_type: str | None = None) -> bool:
+def run_once(
+    store: JobStore, job_type: str | None = None, *,
+    executor: Callable[[str, dict[str, Any]], dict[str, Any]] = execute_module,
+) -> bool:
+    # Reap before every claim so expired leases become retryable immediately.
+    store.reap_stale_jobs(utc_now(), JOB_LEASE_TIMEOUT_SECONDS)
     job = store.claim_next_job(job_type=job_type)
     if job is None:
         return False
     try:
-        result = _execute_with_deadline(job["job_type"], job["input"])
+        result = _execute_with_deadline(
+            job["job_type"], job["input"], executor=executor,
+            heartbeat=lambda: store.heartbeat(job["id"]),
+        )
+    except _LeaseLost:
+        # Another worker or the reaper owns the job now. Do not overwrite its state.
+        return True
     except _ModuleDeadlineExceeded:
         completed = store.finish_job(
             job["id"], error_code="MODULE_TIMEOUT", error_class="TimeoutError"

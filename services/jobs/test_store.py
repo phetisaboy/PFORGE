@@ -106,21 +106,25 @@ class JobStoreTests(unittest.TestCase):
         self.assertTrue(self.store.heartbeat(job["id"]))
         self.assertGreaterEqual(self.store.get_job(job["id"])["heartbeat_at"], before)
 
-    def test_reaper_fails_running_job_with_stale_heartbeat(self):
+    def test_reaper_requeues_twice_then_fails_after_three_attempts(self):
         job = self.store.create_dispatched_job(
             job_id="00000000-0000-4000-8000-000000000096",
             workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
             job_type="document_review", input_data={})
-        self.store.claim_next_job()
-        now = "2030-01-01T00:10:00+00:00"
-        with self.store._connect() as connection:
-            connection.execute(
-                "UPDATE jobs SET heartbeat_at = ? WHERE id = ?",
-                ("2030-01-01T00:00:00+00:00", job["id"]))
-        self.assertEqual(self.store.reap_stale_jobs(now, 60), 1)
-        failed = self.store.get_job(job["id"])
-        self.assertEqual(failed["state"], "failed")
-        self.assertEqual(failed["error_code"], "JOB_TIMEOUT")
+        for attempt, expected_state in ((1, "queued"), (2, "queued"), (3, "failed")):
+            claimed = self.store.claim_next_job()
+            self.assertEqual(claimed["attempts"], attempt)
+            now = f"2030-01-01T00:0{attempt}:00+00:00"
+            with self.store._connect() as connection:
+                connection.execute(
+                    "UPDATE jobs SET heartbeat_at = ? WHERE id = ?",
+                    (f"2030-01-01T00:00:00+00:00", job["id"]))
+            self.assertEqual(self.store.reap_stale_jobs(now, 30), 1)
+            recovered = self.store.get_job(job["id"])
+            self.assertEqual(recovered["state"], expected_state)
+            self.assertEqual(recovered["error_code"], "JOB_TIMEOUT" if attempt == 3 else None)
+        events = self.store.list_events(job["id"])
+        self.assertEqual(sum(event["event_type"] == "job_lease_expired" for event in events), 3)
 
     def test_claim_does_not_exceed_three_attempts(self):
         job = self.store.create_dispatched_job(

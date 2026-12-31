@@ -62,6 +62,18 @@ class TargetScopeTests(unittest.TestCase):
     def test_subdomain_must_use_approved_port(self):
         self.assertFalse(target_is_in_scope(self.asset, "https://app.example.com:8443", self.approval))
 
+    def test_lab_assets_accept_only_explicit_private_ip_literals(self):
+        lab = register_asset(
+            asset_id="asset-lab-001", workspace_id="workspace-01",
+            engagement_id="engagement-01", asset_type="lab",
+            target="127.0.0.1", display_name="Local Juice Shop",
+            registered_by="user-001",
+        )
+        self.assertEqual(lab.canonical_target, "127.0.0.1")
+        for target in ("203.0.113.10", "example.com", "localhost", "8.8.8.8"):
+            with self.subTest(target=target), self.assertRaises(ScopeError):
+                canonicalize_target("lab", target)
+
     def test_timezone_offsets_are_compared_as_instants(self):
         validate_authorization(self.approval, self.asset, now_iso="2026-12-24T01:00:00+01:00")
 

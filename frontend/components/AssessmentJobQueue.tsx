@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type Workspace = { id: string; name: string; role: string };
 type Engagement = { id: string; name: string };
+type RegisteredAsset = { id: string; asset_type: string; identifier: string; label: string };
 type Job = {
   id: string;
   workspace_id: string;
@@ -46,6 +47,8 @@ export default function AssessmentJobQueue() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceId, setWorkspaceId] = useState("");
   const [engagements, setEngagements] = useState<Engagement[]>([]);
+  const [registeredAssets, setRegisteredAssets] = useState<RegisteredAsset[]>([]);
+  const [selectedAssetId, setSelectedAssetId] = useState("");
   const [engagementId, setEngagementId] = useState("");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [events, setEvents] = useState<JobEvent[]>([]);
@@ -96,18 +99,24 @@ export default function AssessmentJobQueue() {
     async function refresh() {
       try {
         setError("");
-        const [engagementResponse, jobsResponse] = await Promise.all([
+        const [engagementResponse, jobsResponse, assetsResponse] = await Promise.all([
           fetch(`/api/engagements?workspaceId=${encodeURIComponent(workspaceId)}`, { cache: "no-store" }),
           fetch(`/api/assessment-jobs?workspaceId=${encodeURIComponent(workspaceId)}`, { cache: "no-store" }),
+          fetch(`/api/registered-assets?workspaceId=${encodeURIComponent(workspaceId)}`, { cache: "no-store" }),
         ]);
         const engagementResult = await engagementResponse.json() as { error?: string; engagements?: { id: string; name: string }[] };
         const jobsResult = await jobsResponse.json() as { error?: string; jobs?: Job[]; events?: JobEvent[] };
+        const assetsResult = await assetsResponse.json() as { error?: string; assets?: RegisteredAsset[] };
         if (!engagementResponse.ok) throw new Error(engagementResult.error || "Engagements could not be loaded.");
         if (!jobsResponse.ok) throw new Error(jobsResult.error || "Assessment jobs could not be loaded.");
+        if (!assetsResponse.ok) throw new Error(assetsResult.error || "Registered assets could not be loaded.");
         if (cancelled) return;
         const available = Array.isArray(engagementResult.engagements) ? engagementResult.engagements : [];
         setEngagements(available);
         setEngagementId((current) => available.some((item) => item.id === current) ? current : available[0]?.id || "");
+        const availableAssets = Array.isArray(assetsResult.assets) ? assetsResult.assets : [];
+        setRegisteredAssets(availableAssets);
+        setSelectedAssetId((current) => availableAssets.some((item) => item.id === current) ? current : availableAssets[0]?.id || "");
         setJobs(Array.isArray(jobsResult.jobs) ? jobsResult.jobs : []);
         setEvents(Array.isArray(jobsResult.events) ? jobsResult.events : []);
       } catch (cause) {
@@ -125,8 +134,11 @@ export default function AssessmentJobQueue() {
       let parsedInput: unknown;
       try { parsedInput = JSON.parse(moduleInput); } catch { throw new Error("Module input must be valid JSON."); }
       if (!parsedInput || typeof parsedInput !== "object" || Array.isArray(parsedInput)) throw new Error("Module input must be a JSON object.");
+      if (jobType === "domain_review" && !selectedAssetId) {
+        throw new Error("Select a verified registered asset before requesting domain review.");
+      }
       const jobInput = jobType === "domain_review"
-        ? { engine_id: domainEngine, artifact: parsedInput }
+        ? { scope: { asset_id: selectedAssetId }, engine_id: domainEngine, artifact: parsedInput }
         : parsedInput;
       const response = await fetch("/api/assessment-jobs", {
         method: "POST",
@@ -208,6 +220,13 @@ export default function AssessmentJobQueue() {
           </label>
         </div>
       ) : null}
+      <label className="block text-[10px] text-slate-400">Registered asset for domain review
+        <select value={selectedAssetId} onChange={(event) => setSelectedAssetId(event.target.value)} disabled={!registeredAssets.length} className="mt-2 h-10 w-full rounded-lg border border-white/10 bg-[#080f20] px-3 text-xs text-white">
+          <option value="">Select a verified registered asset</option>
+          {registeredAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.label}</option>)}
+        </select>
+        {!registeredAssets.length && <span className="mt-2 block text-amber-200">No verified registered assets are available in this workspace. Register the asset and complete verification before requesting domain review. <a href="/modules?view=domains" className="underline">Open Domains</a>.</span>}
+      </label>
       <label className="block text-[10px] text-slate-400">Domain engine
         <select value={domainEngine} onChange={(event) => setDomainEngine(event.target.value as typeof domainEngine)} className="mt-2 h-10 w-full rounded-lg border border-white/10 bg-[#080f20] px-3 text-xs text-white">
           {DOMAIN_ENGINES.map((engine) => <option key={engine.value} value={engine.value}>{engine.label}</option>)}
@@ -221,7 +240,7 @@ export default function AssessmentJobQueue() {
         {JOB_TYPES.map((item) => <div key={item.value} className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
           <h3 className="text-xs font-semibold text-slate-200">{item.label}</h3>
           <p className="mt-2 min-h-10 text-[10px] leading-5 text-slate-500">{item.detail}</p>
-          <button type="button" disabled={!engagementId || Boolean(busy)} onClick={() => void submitJob(item.value)} className="mt-3 rounded-lg bg-neutral-300 px-3 py-2 text-[10px] font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">{busy === item.value ? "Submitting…" : "Request job"}</button>
+          <button type="button" disabled={!engagementId || Boolean(busy) || (item.value === "domain_review" && !selectedAssetId)} onClick={() => void submitJob(item.value)} className="mt-3 rounded-lg bg-neutral-300 px-3 py-2 text-[10px] font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40">{busy === item.value ? "Submitting…" : "Request job"}</button>
         </div>)}
       </div>
       <div className="space-y-2">

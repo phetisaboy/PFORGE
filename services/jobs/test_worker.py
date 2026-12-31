@@ -1,11 +1,15 @@
 import json
 import os
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 from pathlib import Path
+from datetime import datetime, timezone
 
 from services.jobs.store import JobStore
+from services.jobs.lab_stub import execute_lab_stub
+from services.jobs.scope_policy import build_validated_scope
 from services.jobs.worker import (
     _ModuleExecutionFailure, report_result_to_supabase, run_once,
 )
@@ -13,6 +17,12 @@ from services.jobs.service_auth import ReplayStore, verify_request
 
 WORKSPACE = "00000000-0000-4000-8000-000000000001"
 ENGAGEMENT = "00000000-0000-4000-8000-000000000002"
+
+
+
+def _slow_executor(job_type, input_data):
+    time.sleep(0.25)
+    return {"module": "slow_test_executor", "status": "completed"}
 
 
 class WorkerTests(unittest.TestCase):
@@ -177,6 +187,82 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(completed["state"], "failed")
         self.assertEqual(completed["error_code"], "INVALID_MODULE_INPUT")
 
+
+
+
+    def test_lab_stub_pipeline_uses_validated_scope_and_makes_zero_requests(self):
+        import socket
+        # The fixture models the server-resolved database asset. Validate it
+        # before creating the local worker-queue fixture; no caller-supplied
+        # host, type, or ports are trusted.
+        lab_asset = {
+            "id": "asset-lab-1",
+            "workspace_id": WORKSPACE,
+            "asset_type": "lab",
+            "identifier": "127.0.0.1",
+            "allowed_ports": [],
+        }
+        validated = build_validated_scope(
+            asset=lab_asset,
+            authorization=None,
+            request_scope={"asset_id": lab_asset["id"]},
+            now=datetime.now(timezone.utc),
+            max_requests_cap=100,
+            requests_per_second_cap=2,
+        )
+        scope = {
+            "asset_id": validated.asset_id,
+            "asset_type": validated.asset_type,
+            "host": validated.host,
+            "allowed_ports": list(validated.allowed_ports),
+            "window": {
+                **({"starts_at": validated.starts_at} if validated.starts_at else {}),
+                **({"ends_at": validated.ends_at} if validated.ends_at else {}),
+            },
+            "max_requests": validated.max_requests,
+            "requests_per_second": validated.requests_per_second,
+        }
+        # The stub itself must not construct request objects or open sockets.
+        with (
+            patch("urllib.request.Request") as request_constructor,
+            patch("urllib.request.urlopen") as urlopen,
+            patch("socket.create_connection") as create_connection,
+            patch("socket.socket") as socket_constructor,
+        ):
+            direct = execute_lab_stub("domain_review", {"validated_scope": scope})
+        self.assertEqual(direct["requests_made"], 0)
+        request_constructor.assert_not_called()
+        urlopen.assert_not_called()
+        create_connection.assert_not_called()
+        socket_constructor.assert_not_called()
+
+        # Exercise the same child-process path used by a signed lab dispatch.
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000123",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="domain_review",
+            input_data={"__pforge_stub__": True, "__pforge_scope": scope},
+        )
+        self.assertTrue(run_once(self.store))
+        completed = self.store.get_job(job["id"])
+        self.assertEqual(completed["state"], "succeeded")
+        self.assertEqual(completed["result"]["asset_id"], "asset-lab-1")
+        self.assertEqual(completed["result"]["requests_made"], 0)
+        self.assertEqual(completed["result"]["result"], "fixed_offline_fixture")
+
+    def test_worker_heartbeats_during_child_execution(self):
+        job = self.store.create_dispatched_job(
+            job_id="00000000-0000-4000-8000-000000000124",
+            workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
+            job_type="report_generation", input_data={"findings": []},
+        )
+        with (
+            patch("services.jobs.worker.HEARTBEAT_INTERVAL_SECONDS", 0.02),
+            patch.object(self.store, "heartbeat", wraps=self.store.heartbeat) as heartbeat,
+        ):
+            self.assertTrue(run_once(self.store, executor=_slow_executor))
+        self.assertGreaterEqual(heartbeat.call_count, 1)
+        self.assertEqual(self.store.get_job(job["id"])["state"], "succeeded")
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, getVerifiedUser } from "@/lib/supabase/server";
 import { isPlainRecord, isUuid } from "@/lib/security-records";
 import { JOB_TYPES } from "@/lib/assessment-job-types";
+import { resolveAndValidateScope, ScopeValidationError } from "@/lib/asset-scope";
 
 const MAX_BODY_LENGTH = 72 * 1024;
 const MAX_METADATA_LENGTH = 64 * 1024;
@@ -98,6 +99,9 @@ export async function POST(request: NextRequest) {
   if (!isPlainRecord(inputMetadata) || JSON.stringify(inputMetadata).length > MAX_METADATA_LENGTH) {
     return fail("inputMetadata must be a JSON object of 64 KiB or less.", 400);
   }
+  if (["__pforge_scope", "__pforge_stub__", "validated_scope"].some((key) => key in inputMetadata)) {
+    return fail("Server-reserved scope fields cannot be supplied by the client.", 400);
+  }
   if (idempotencyKey !== null && (
     typeof idempotencyKey !== "string" || idempotencyKey.length < 8 || idempotencyKey.length > 128
   )) {
@@ -105,6 +109,26 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = await createClient();
+
+  if (jobType === "domain_review" || inputMetadata.scope !== undefined) {
+    const { data: membership, error: membershipError } = await supabase
+      .from("workspace_members")
+      .select("workspace_id")
+      .eq("workspace_id", workspaceId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (membershipError || !membership) {
+      return fail("You do not have access to this workspace.", 403);
+    }
+    try {
+      await resolveAndValidateScope(workspaceId, inputMetadata.scope);
+    } catch (error) {
+      if (error instanceof ScopeValidationError) {
+        return NextResponse.json({ error: error.code, code: error.code }, { status: 422, headers: PRIVATE_HEADERS });
+      }
+      return fail("Asset scope validation is unavailable.", 503);
+    }
+  }
 
   // RLS verifies membership and role. The actor is always derived from verified claims.
   const { data: created, error } = await supabase

@@ -26,7 +26,7 @@ TRANSITIONS = {
     State.DRAFT: {State.AWAITING_APPROVAL, State.CANCELLED},
     State.AWAITING_APPROVAL: {State.QUEUED, State.CANCELLED},
     State.QUEUED: {State.RUNNING, State.CANCELLED},
-    State.RUNNING: {State.SUCCEEDED, State.FAILED, State.CANCELLED},
+    State.RUNNING: {State.QUEUED, State.SUCCEEDED, State.FAILED, State.CANCELLED},
     State.SUCCEEDED: set(),
     State.FAILED: set(),
     State.CANCELLED: set(),
