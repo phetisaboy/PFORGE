@@ -3,7 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import GrantCreditsForm from "./GrantCreditsForm";
 
-export const dynamic = "force-dynamic";
 
 const ADMIN_EMAIL = "aboderinsemilore504@gmail.com";
 const PAGE_SIZE = 1000;
