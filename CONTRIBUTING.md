@@ -1,9 +1,9 @@
 
-# Contributing to PROBEFORGE
+# Contributing to PFORGE
 
-Thank you for your interest in contributing to PROBEFORGE.
+Thank you for your interest in contributing to PFORGE.
 
-PROBEFORGE is an AI-powered security research platform for authorised security assessments, CTF challenges, Linux labs, and security investigations.
+PFORGE is an AI-assisted security workspace for authorized security assessments, engagement records, evidence, findings, review tasks, and reporting.
 
 We welcome contributions that improve functionality, reliability, documentation, and security.
 
@@ -81,4 +81,4 @@ Please provide enough information for maintainers to understand and reproduce re
 
 All contributors are expected to communicate respectfully and professionally.
 
-Thank you for helping build PROBEFORGE.
+Thank you for helping build PFORGE.

@@ -16,7 +16,7 @@ What problem does this solve?
 How should it work?
 
 ## Module
-Which PROBEFORGE module does this affect?
+Which PFORGE module does this affect?
 
 ## Additional Context
 Add mockups, examples, or references.
