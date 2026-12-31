@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { signOut } from "@/app/auth/actions";
+import WorkspaceCreditBalance from "./WorkspaceCreditBalance";
 
 const titles: Record<string, string> = {
   "/": "Home",
@@ -116,6 +117,7 @@ export default function Topbar({
           <div className="min-w-0">
             <p className="hidden text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600 sm:block">PFORGE / Workspace</p>
             <h1 className="truncate text-sm font-semibold text-white sm:mt-1 sm:text-base">{title}</h1>
+            <div className="mt-1"><WorkspaceCreditBalance /></div>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
