@@ -6,6 +6,7 @@ import GrantCreditsForm from "./GrantCreditsForm";
 export const dynamic = "force-dynamic";
 
 const ADMIN_EMAIL = "aboderinsemilore504@gmail.com";
+const PAGE_SIZE = 1000;
 
 type LedgerEntry = {
   id: number;
@@ -38,43 +39,67 @@ export default async function AdminCreditsPage() {
     }
 
     const serviceClient = createServiceRoleClient();
-    const [{ data: workspaces, error: workspaceError }, firstUsers] = await Promise.all([
+    const [{ data: firstWorkspaces, error: workspaceError }, firstUsers] = await Promise.all([
       serviceClient
         .from("workspaces")
         .select("id, name, created_by, created_at")
-        .order("created_at", { ascending: true }),
-      serviceClient.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+        .order("created_at", { ascending: true })
+        .range(0, PAGE_SIZE - 1),
+      serviceClient.auth.admin.listUsers({ page: 1, perPage: PAGE_SIZE }),
     ]);
 
-    if (workspaceError || firstUsers.error) notFound();
+    if (workspaceError || !firstWorkspaces || firstUsers.error) notFound();
+
+    const workspaces = [...firstWorkspaces];
+    let workspacePage = 2;
+    while (firstWorkspaces.length === PAGE_SIZE) {
+      const result = await serviceClient
+        .from("workspaces")
+        .select("id, name, created_by, created_at")
+        .order("created_at", { ascending: true })
+        .range((workspacePage - 1) * PAGE_SIZE, workspacePage * PAGE_SIZE - 1);
+      if (result.error || !result.data) notFound();
+      workspaces.push(...result.data);
+      if (result.data.length < PAGE_SIZE) break;
+      workspacePage += 1;
+    }
 
     const users = [...firstUsers.data.users];
-    let page = 2;
-    while (firstUsers.data.users.length === 1000) {
-      const result = await serviceClient.auth.admin.listUsers({ page, perPage: 1000 });
+    let userPage = 2;
+    while (firstUsers.data.users.length === PAGE_SIZE) {
+      const result = await serviceClient.auth.admin.listUsers({ page: userPage, perPage: PAGE_SIZE });
       if (result.error) notFound();
       users.push(...result.data.users);
-      if (result.data.users.length < 1000) break;
-      page += 1;
+      if (result.data.users.length < PAGE_SIZE) break;
+      userPage += 1;
     }
 
     const emailByUserId = new Map(users.map((account) => [account.id, account.email ?? "Email unavailable"]));
-    const workspaceCards = await Promise.all((workspaces ?? []).map(async (workspace) => {
-      const { data: ledger, error: ledgerError } = await serviceClient
-        .from("credits_ledger")
-        .select("id, kind, credits, note, created_at")
-        .eq("workspace_id", workspace.id)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false });
+    const workspaceCards = await Promise.all(workspaces.map(async (workspace) => {
+      const ledger: LedgerEntry[] = [];
+      let ledgerPage = 1;
 
-      if (ledgerError || !ledger) throw new Error("Ledger lookup failed.");
+      while (true) {
+        const result = await serviceClient
+          .from("credits_ledger")
+          .select("id, kind, credits, note, created_at")
+          .eq("workspace_id", workspace.id)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range((ledgerPage - 1) * PAGE_SIZE, ledgerPage * PAGE_SIZE - 1);
 
-      const balance = ledger.reduce((total, entry) => total + signedCredits(entry as LedgerEntry), 0);
+        if (result.error || !result.data) throw new Error("Ledger lookup failed.");
+        ledger.push(...(result.data as LedgerEntry[]));
+        if (result.data.length < PAGE_SIZE) break;
+        ledgerPage += 1;
+      }
+
+      const balance = ledger.reduce((total, entry) => total + signedCredits(entry), 0);
       return {
         ...workspace,
         ownerEmail: emailByUserId.get(workspace.created_by) ?? "Email unavailable",
         balance,
-        recentEntries: ledger.slice(0, 5) as LedgerEntry[],
+        recentEntries: ledger.slice(0, 5),
       };
     }));
 
