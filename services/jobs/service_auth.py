@@ -1,7 +1,8 @@
-"""Small, dependency-free HMAC primitives for a future PFORGE service boundary.
+"""Small, dependency-free HMAC primitives for PFORGE's FastAPI job boundary.
 
-This module is not wired to FastAPI. Callers must still authorize the referenced
-job against the authoritative Supabase record after signature verification.
+The FastAPI job service uses these helpers to verify signed dispatch requests.
+Callers must still authorize the referenced job against the authoritative
+Supabase record after signature verification.
 """
 from __future__ import annotations
 
