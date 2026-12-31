@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
     }
     if (error.code === "P0002") return fail("Assessment job not found or not accessible.", 404);
     if (error.code === "22023") return fail("The job is not awaiting a valid approval decision.", 409);
+    if (error.code === "P0001") return fail(error.message || "Insufficient workspace credits.", 402);
     return fail("The assessment job approval could not be recorded.", 500);
   }
 
