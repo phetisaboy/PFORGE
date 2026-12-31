@@ -58,11 +58,7 @@ export default function SettingsBillingPage() {
   }, []);
 
   useEffect(() => {
-    if (!workspaceId) {
-      setBalance(null);
-      setEntries([]);
-      return;
-    }
+    if (!workspaceId) return;
     let cancelled = false;
     async function loadLedger() {
       setLoading(true);
