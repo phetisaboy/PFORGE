@@ -223,10 +223,12 @@ class WorkerTests(unittest.TestCase):
             "requests_per_second": validated.requests_per_second,
         }
         # The stub itself must not construct request objects or open sockets.
-        with patch("urllib.request.Request") as request_constructor, \\
-             patch("urllib.request.urlopen") as urlopen, \\
-             patch("socket.create_connection") as create_connection, \\
-             patch("socket.socket") as socket_constructor:
+        with (
+            patch("urllib.request.Request") as request_constructor,
+            patch("urllib.request.urlopen") as urlopen,
+            patch("socket.create_connection") as create_connection,
+            patch("socket.socket") as socket_constructor,
+        ):
             direct = execute_lab_stub("domain_review", {"validated_scope": scope})
         self.assertEqual(direct["requests_made"], 0)
         request_constructor.assert_not_called()
@@ -254,8 +256,10 @@ class WorkerTests(unittest.TestCase):
             workspace_id=WORKSPACE, engagement_id=ENGAGEMENT,
             job_type="report_generation", input_data={"findings": []},
         )
-        with patch("services.jobs.worker.HEARTBEAT_INTERVAL_SECONDS", 0.02), \\
-             patch.object(self.store, "heartbeat", wraps=self.store.heartbeat) as heartbeat:
+        with (
+            patch("services.jobs.worker.HEARTBEAT_INTERVAL_SECONDS", 0.02),
+            patch.object(self.store, "heartbeat", wraps=self.store.heartbeat) as heartbeat,
+        ):
             self.assertTrue(run_once(self.store, executor=_slow_executor))
         self.assertGreaterEqual(heartbeat.call_count, 1)
         self.assertEqual(self.store.get_job(job["id"])["state"], "succeeded")
