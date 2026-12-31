@@ -65,7 +65,11 @@ export default function AssessmentJobQueue() {
     const response = await fetch(`/api/assessment-jobs?workspaceId=${encodeURIComponent(id)}`, { cache: "no-store" });
     const result = await response.json() as { error?: string; jobs?: Job[]; events?: JobEvent[] };
     if (!response.ok) throw new Error(result.error || "Assessment jobs could not be loaded.");
-    setJobs(Array.isArray(result.jobs) ? result.jobs : []);
+    const nextJobs = Array.isArray(result.jobs) ? result.jobs : [];
+    setJobs(nextJobs);
+    if (nextJobs.some((job) => job.status === "failed")) {
+      window.dispatchEvent(new Event("pforge:credits-changed"));
+    }
     setEvents(Array.isArray(result.events) ? result.events : []);
   }, []);
 
@@ -171,6 +175,7 @@ export default function AssessmentJobQueue() {
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error || "Approval decision could not be recorded.");
       setNotice(`Job ${decision}.`);
+      window.dispatchEvent(new Event("pforge:credits-changed"));
       await loadJobs(workspaceId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Approval decision failed.");
