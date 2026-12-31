@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 from typing import Any
 
+from .lifecycle import JOB_TYPES
 from .modules import ModuleInputError, execute_module
 from .service_auth import sign_request
 from .store import JobStore
@@ -89,8 +90,8 @@ def _report_if_configured(job: dict[str, Any]) -> None:
         print("PFORGE result callback configuration is invalid; local result remains stored.", file=sys.stderr)
 
 
-def run_once(store: JobStore) -> bool:
-    job = store.claim_next_job()
+def run_once(store: JobStore, job_type: str | None = None) -> bool:
+    job = store.claim_next_job(job_type=job_type)
     if job is None:
         return False
     try:
@@ -105,9 +106,11 @@ def run_once(store: JobStore) -> bool:
     return True
 
 
-def run_forever(store: JobStore, poll_seconds: float = 1.0) -> None:
+def run_forever(
+    store: JobStore, poll_seconds: float = 1.0, job_type: str | None = None
+) -> None:
     while True:
-        if not run_once(store):
+        if not run_once(store, job_type=job_type):
             time.sleep(poll_seconds)
 
 
@@ -115,12 +118,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run PFORGE's offline approved-job worker.")
     parser.add_argument("--database", default="pforge_jobs.sqlite3")
     parser.add_argument("--once", action="store_true")
+    parser.add_argument(
+        "--job-type", choices=JOB_TYPES, default=None,
+        help="Process only queued jobs of this type (default: all supported types).",
+    )
     args = parser.parse_args()
     store = JobStore(args.database)
     if args.once:
-        run_once(store)
+        run_once(store, job_type=args.job_type)
     else:
-        run_forever(store)
+        run_forever(store, job_type=args.job_type)
 
 
 if __name__ == "__main__":
