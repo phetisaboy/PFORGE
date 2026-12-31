@@ -66,11 +66,14 @@ export default function WorkspaceCreditBalance() {
     window.addEventListener("focus", refresh);
     window.addEventListener("pforge:credits-changed", refresh);
     document.addEventListener("visibilitychange", handleVisibility);
+    // Worker refunds happen asynchronously on the server, so periodically reconcile the ledger.
+    const interval = window.setInterval(refresh, 30_000);
 
     return () => {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("pforge:credits-changed", refresh);
       document.removeEventListener("visibilitychange", handleVisibility);
+      window.clearInterval(interval);
     };
   }, [workspaceId, refreshBalance]);
 
