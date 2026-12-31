@@ -48,6 +48,7 @@ export default function AssessmentJobQueue() {
   const [workspaceId, setWorkspaceId] = useState("");
   const [engagements, setEngagements] = useState<Engagement[]>([]);
   const [registeredAssets, setRegisteredAssets] = useState<RegisteredAsset[]>([]);
+  const [assetError, setAssetError] = useState("");
   const [selectedAssetId, setSelectedAssetId] = useState("");
   const [engagementId, setEngagementId] = useState("");
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -101,31 +102,57 @@ export default function AssessmentJobQueue() {
     if (!workspaceId) return;
     let cancelled = false;
     async function refresh() {
-      try {
-        setError("");
-        const [engagementResponse, jobsResponse, assetsResponse] = await Promise.all([
-          fetch(`/api/engagements?workspaceId=${encodeURIComponent(workspaceId)}`, { cache: "no-store" }),
-          fetch(`/api/assessment-jobs?workspaceId=${encodeURIComponent(workspaceId)}`, { cache: "no-store" }),
-          fetch(`/api/registered-assets?workspaceId=${encodeURIComponent(workspaceId)}`, { cache: "no-store" }),
-        ]);
-        const engagementResult = await engagementResponse.json() as { error?: string; engagements?: { id: string; name: string }[] };
-        const jobsResult = await jobsResponse.json() as { error?: string; jobs?: Job[]; events?: JobEvent[] };
-        const assetsResult = await assetsResponse.json() as { error?: string; assets?: RegisteredAsset[] };
-        if (!engagementResponse.ok) throw new Error(engagementResult.error || "Engagements could not be loaded.");
-        if (!jobsResponse.ok) throw new Error(jobsResult.error || "Assessment jobs could not be loaded.");
-        if (!assetsResponse.ok) throw new Error(assetsResult.error || "Registered assets could not be loaded.");
-        if (cancelled) return;
-        const available = Array.isArray(engagementResult.engagements) ? engagementResult.engagements : [];
+      setError("");
+      setAssetError("");
+      const [engagementResult, jobsResult, assetsResult] = await Promise.allSettled([
+        (async () => {
+          const response = await fetch(`/api/engagements?workspaceId=${encodeURIComponent(workspaceId)}`, { cache: "no-store" });
+          const result = await response.json() as { error?: string; engagements?: Engagement[] };
+          if (!response.ok) throw new Error(result.error || "Engagements could not be loaded.");
+          return result;
+        })(),
+        (async () => {
+          const response = await fetch(`/api/assessment-jobs?workspaceId=${encodeURIComponent(workspaceId)}`, { cache: "no-store" });
+          const result = await response.json() as { error?: string; jobs?: Job[]; events?: JobEvent[] };
+          if (!response.ok) throw new Error(result.error || "Assessment jobs could not be loaded.");
+          return result;
+        })(),
+        (async () => {
+          const response = await fetch(`/api/registered-assets?workspaceId=${encodeURIComponent(workspaceId)}`, { cache: "no-store" });
+          const result = await response.json() as { error?: string; assets?: RegisteredAsset[] };
+          if (!response.ok) throw new Error(result.error || "Registered assets could not be loaded.");
+          return result;
+        })(),
+      ]);
+      if (cancelled) return;
+
+      const failures: string[] = [];
+      if (engagementResult.status === "fulfilled") {
+        const available = Array.isArray(engagementResult.value.engagements) ? engagementResult.value.engagements : [];
         setEngagements(available);
         setEngagementId((current) => available.some((item) => item.id === current) ? current : available[0]?.id || "");
-        const availableAssets = Array.isArray(assetsResult.assets) ? assetsResult.assets : [];
+      } else {
+        failures.push(engagementResult.reason instanceof Error ? engagementResult.reason.message : "Engagements could not be loaded.");
+      }
+
+      if (jobsResult.status === "fulfilled") {
+        setJobs(Array.isArray(jobsResult.value.jobs) ? jobsResult.value.jobs : []);
+        setEvents(Array.isArray(jobsResult.value.events) ? jobsResult.value.events : []);
+      } else {
+        failures.push(jobsResult.reason instanceof Error ? jobsResult.reason.message : "Assessment jobs could not be loaded.");
+      }
+
+      if (assetsResult.status === "fulfilled") {
+        const availableAssets = Array.isArray(assetsResult.value.assets) ? assetsResult.value.assets : [];
         setRegisteredAssets(availableAssets);
         setSelectedAssetId((current) => availableAssets.some((item) => item.id === current) ? current : availableAssets[0]?.id || "");
-        setJobs(Array.isArray(jobsResult.jobs) ? jobsResult.jobs : []);
-        setEvents(Array.isArray(jobsResult.events) ? jobsResult.events : []);
-      } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : "Workspace data could not be loaded.");
+        setAssetError("");
+      } else {
+        setRegisteredAssets([]);
+        setSelectedAssetId("");
+        setAssetError(assetsResult.reason instanceof Error ? assetsResult.reason.message : "Registered assets could not be loaded.");
       }
+      if (failures.length) setError(failures.join(" "));
     }
     void refresh();
     return () => { cancelled = true; };
@@ -210,6 +237,7 @@ export default function AssessmentJobQueue() {
         <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-400">Submit supplied artifacts for offline source, SARIF, report, or eight-domain artifact review. Approved jobs can be handed to the local Python worker. No target activity or network scanning is performed.</p>
       </div>
       {error && <p role="alert" className="rounded-lg border border-rose-400/20 bg-rose-500/5 p-3 text-xs text-rose-200">{error}</p>}
+      {assetError && <p role="alert" className="rounded-lg border border-amber-400/20 bg-amber-500/5 p-3 text-xs text-amber-200">{assetError} Engagements and job history can still be used; domain review stays unavailable until asset data loads.</p>}
       {notice && <p role="status" className="rounded-lg border border-emerald-400/20 bg-emerald-500/5 p-3 text-xs text-emerald-200">{notice}</p>}
       {loading ? <p className="text-xs text-slate-500">Loading workspaces…</p> : workspaces.length > 0 ? (
         <div className="grid gap-3 md:grid-cols-2">
@@ -230,7 +258,7 @@ export default function AssessmentJobQueue() {
           <option value="">Select a verified registered asset</option>
           {registeredAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.label}</option>)}
         </select>
-        {!registeredAssets.length && <span className="mt-2 block text-amber-200">No verified registered assets are available in this workspace. Register the asset and complete verification before requesting domain review. <a href="/modules?view=domains" className="underline">Open Domains</a>.</span>}
+        {!assetError && !registeredAssets.length && <span className="mt-2 block text-amber-200">No verified registered assets are available in this workspace. Register the asset and complete verification before requesting domain review. <a href="/modules?view=domains" className="underline">Open Domains</a>.</span>}
       </label>
       <label className="block text-[10px] text-slate-400">Domain engine
         <select value={domainEngine} onChange={(event) => setDomainEngine(event.target.value as typeof domainEngine)} className="mt-2 h-10 w-full rounded-lg border border-white/10 bg-[#080f20] px-3 text-xs text-white">
