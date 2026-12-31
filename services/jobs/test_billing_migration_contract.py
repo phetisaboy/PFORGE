@@ -12,8 +12,7 @@ class CreditsLedgerBillingContractTests(unittest.TestCase):
         cls.sql = MIGRATION.read_text(encoding="utf-8").lower()
 
     def test_ledger_is_append_only_and_balance_is_not_stored(self):
-        table = self.sql.split(");", 1)[0]
-        self.assertIn("create table if not exists public.credits_ledger", table)
+        table = self.sql.split("create table if not exists public.credits_ledger", 1)[1].split(");", 1)[0]
         self.assertNotIn("balance", table)
         self.assertIn("before update or delete on public.credits_ledger", self.sql)
         self.assertIn("the credits ledger is append-only", self.sql)
