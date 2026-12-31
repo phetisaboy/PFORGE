@@ -7,17 +7,17 @@
 **Plan with context. Organize evidence. Review findings. Deliver clearer security reports.**
 
 <p>
-  <a href="https://github.com/phetisaboy/probeforge/actions/workflows/ci.yml"><img src="https://github.com/phetisaboy/probeforge/actions/workflows/ci.yml/badge.svg?branch=main" alt="PFORGE CI"></a>
-  <a href="https://github.com/phetisaboy/probeforge/actions/workflows/codeql.yml"><img src="https://github.com/phetisaboy/probeforge/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
+  <a href="https://github.com/phetisaboy/PFORGE/actions/workflows/ci.yml"><img src="https://github.com/phetisaboy/PFORGE/actions/workflows/ci.yml/badge.svg?branch=main" alt="PFORGE CI"></a>
+  <a href="https://github.com/phetisaboy/PFORGE/actions/workflows/codeql.yml"><img src="https://github.com/phetisaboy/PFORGE/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
   <img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js" alt="Next.js 16">
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
   <img src="https://img.shields.io/badge/Supabase-powered-3ECF8E?logo=supabase&logoColor=white" alt="Supabase">
 </p>
 
 <p>
-  <a href="https://github.com/phetisaboy/probeforge">GitHub</a> ·
-  <a href="https://github.com/phetisaboy/probeforge/issues">Report an issue</a> ·
-  <a href="https://github.com/phetisaboy/probeforge/pulls">Contribute</a>
+  <a href="https://github.com/phetisaboy/PFORGE">GitHub</a> ·
+  <a href="https://github.com/phetisaboy/PFORGE/issues">Report an issue</a> ·
+  <a href="https://github.com/phetisaboy/PFORGE/pulls">Contribute</a>
 </p>
 
 </div>
@@ -137,8 +137,8 @@ An AI-generated finding is not automatically a validated vulnerability. Validati
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/phetisaboy/probeforge.git
-cd probeforge/frontend
+git clone https://github.com/phetisaboy/PFORGE.git
+cd PFORGE/frontend
 ```
 
 ### 2. Install dependencies
@@ -264,8 +264,8 @@ Do not assume that a planned capability or placeholder is already operational.
 
 Issues, suggestions and improvements are welcome. Please open an issue to discuss a substantial change before submitting a pull request.
 
-- [Open an issue](https://github.com/phetisaboy/probeforge/issues)
-- [Browse pull requests](https://github.com/phetisaboy/probeforge/pulls)
+- [Open an issue](https://github.com/phetisaboy/PFORGE/issues)
+- [Browse pull requests](https://github.com/phetisaboy/PFORGE/pulls)
 
 ## License
 

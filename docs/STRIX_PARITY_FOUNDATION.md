@@ -5,7 +5,7 @@
 ## Scope and evidence
 
 - Reference repository: `phetisaboy/strix`, branch `main`.
-- Product repository: `phetisaboy/probeforge`, branch `feature/supabase-foundation` at audit start.
+- Product repository: `phetisaboy/PFORGE`, branch `feature/supabase-foundation` at audit start.
 - Working branch: `feature/strix-parity-foundation`.
 - Strix Cloud's authenticated interface is not represented by the public Strix source repository. UI controls, account settings, and cloud-only workflows must be verified from user-provided screenshots or an authenticated user session.
 - The public Strix repository and documentation are evidence for the open-source engine and documented product capabilities; they must not be treated as proof of every cloud-only control.

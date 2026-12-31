@@ -3,7 +3,7 @@
 
 ## Our Commitment
 
-The PROBEFORGE community is committed to providing a welcoming, respectful, and professional environment for everyone.
+The PFORGE community is committed to providing a welcoming, respectful, and professional environment for everyone.
 
 We aim to create a community where people can learn, collaborate, share ideas, and contribute without harassment or discrimination.
 
@@ -41,8 +41,8 @@ Project maintainers may remove comments, restrict participation, or revoke contr
 
 ## Scope
 
-This Code of Conduct applies to all PROBEFORGE project spaces, including GitHub repositories, discussions, issues, pull requests, and community activities.
+This Code of Conduct applies to all PFORGE project spaces, including GitHub repositories, discussions, issues, pull requests, and community activities.
 
 ## Final Note
 
-We are building PROBEFORGE together. Respect, professionalism, collaboration, and responsible security research are expected from everyone.
+We are building PFORGE together. Respect, professionalism, collaboration, and responsible security research are expected from everyone.
