@@ -1,9 +1,8 @@
-
 # Security Policy
 
 ## Project Security
 
-PROBEFORGE takes application security, user privacy, and responsible security research seriously.
+PFORGE takes application security, user privacy, and responsible security research seriously.
 
 We welcome responsible reports of security vulnerabilities affecting the project.
 
@@ -26,7 +25,7 @@ If you discover a security vulnerability:
 4. Explain the potential security impact.
 5. Include supporting evidence where appropriate.
 
-Report vulnerabilities privately by email to **security-contact@example.com** (placeholder: replace this with the private security-reporting inbox before publishing). Do not open a public issue for an unpatched vulnerability.
+Report vulnerabilities privately using the Report a vulnerability button under the Security tab of this repository.
 
 ## Responsible Disclosure
 
@@ -38,7 +37,7 @@ Please:
 
 ## Security Priorities
 
-PROBEFORGE prioritises:
+PFORGE prioritises:
 
 - Authentication and authorisation.
 - Data privacy and protection.
@@ -49,4 +48,4 @@ PROBEFORGE prioritises:
 - Evidence integrity.
 - Secure configuration and secrets management.
 
-Thank you for helping make PROBEFORGE more secure.
+Thank you for helping make PFORGE more secure.
