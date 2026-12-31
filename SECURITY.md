@@ -25,7 +25,7 @@ If you discover a security vulnerability:
 4. Explain the potential security impact.
 5. Include supporting evidence where appropriate.
 
-Report vulnerabilities privately using the Report a vulnerability button under the Security tab of this repository.
+Report vulnerabilities privately using the Report a vulnerability button under the Security tab of this repository. Do not open a public issue for an unpatched vulnerability.
 
 ## Responsible Disclosure
 
