@@ -5,6 +5,7 @@ Production persistence must use the existing Supabase workspace model and RLS.
 """
 from __future__ import annotations
 import json
+import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -241,10 +242,17 @@ class JobStore:
 
     def finish_job(
         self, job_id: str, *, result: dict[str, Any] | None = None,
-        error_code: str | None = None,
+        error_code: str | None = None, error_class: str | None = None,
     ) -> dict[str, Any]:
         if (result is None) == (error_code is None):
             raise ValueError("Provide exactly one of result or error_code")
+        if error_class is not None and (
+            not isinstance(error_class, str)
+            or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,79}", error_class)
+        ):
+            raise ValueError("error_class must be a class name, not exception text")
+        if error_code is None and error_class is not None:
+            raise ValueError("error_class is only valid for failed jobs")
         now = utc_now()
         target = State.SUCCEEDED if error_code is None else State.FAILED
         with self._connect() as connection:
@@ -263,7 +271,11 @@ class JobStore:
                    (id, job_id, event_type, from_state, to_state, details_json, created_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (str(uuid4()), job_id, "worker_completed", current.value, target.value,
-                 json.dumps({"error_code": error_code} if error_code else {"result_recorded": True}), now),
+                 json.dumps(
+                     {"error_code": error_code, **(
+                         {"exception_class": error_class} if error_class else {}
+                     )} if error_code else {"result_recorded": True}
+                 ), now),
             )
         return self.get_job(job_id)
 
