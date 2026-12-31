@@ -1,7 +1,3 @@
-<p align="center">
-  <img width="100%" alt="PFORGE Security Workspace Banner" src="https://github.com/user-attachments/assets/b09d3c91-abcf-44e5-81a8-9c3fae1c2244" />
-</p>
-
 <div align="center">
 
 # PFORGE
