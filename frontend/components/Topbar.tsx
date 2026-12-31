@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { signOut } from "@/app/auth/actions";
+import WorkspaceCreditBalance from "./WorkspaceCreditBalance";
 
 const titles: Record<string, string> = {
   "/": "Home",
@@ -119,6 +120,7 @@ export default function Topbar({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <WorkspaceCreditBalance />
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
