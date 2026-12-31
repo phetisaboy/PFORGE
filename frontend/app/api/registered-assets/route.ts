@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "You do not have access to this workspace." }, { status: 403, headers: PRIVATE_HEADERS });
   }
 
+  let lookupStage = "asset lookup";
   try {
     const service = createServiceRoleClient();
     const { data: assets, error: assetsError } = await service
@@ -31,19 +32,26 @@ export async function GET(request: NextRequest) {
       .select("id, workspace_id, asset_type, identifier")
       .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false });
-    if (assetsError) throw new Error("ASSET_LOOKUP_FAILED");
+    if (assetsError) {
+      console.error("[registered-assets] asset query failed", { code: assetsError.code, message: assetsError.message });
+      throw new Error("ASSET_LOOKUP_FAILED");
+    }
 
     const rows = assets ?? [];
     const nonLabIds = rows.filter((asset) => asset.asset_type !== "lab").map((asset) => asset.id);
     let authorizations: Array<Record<string, unknown>> = [];
     if (nonLabIds.length) {
+      lookupStage = "authorization lookup";
       const { data, error } = await service
         .from("asset_authorizations")
         .select("asset_id, method, verified_at, verified_by, expires_at, revoked_at, authorized_by_letter")
         .eq("workspace_id", workspaceId)
         .in("asset_id", nonLabIds)
         .is("revoked_at", null);
-      if (error) throw new Error("AUTHORIZATION_LOOKUP_FAILED");
+      if (error) {
+        console.error("[registered-assets] authorization query failed", { code: error.code, message: error.message });
+        throw new Error("AUTHORIZATION_LOOKUP_FAILED");
+      }
       authorizations = (data ?? []) as Array<Record<string, unknown>>;
     }
 
@@ -69,7 +77,8 @@ export async function GET(request: NextRequest) {
     }));
 
     return NextResponse.json({ assets: eligible }, { headers: PRIVATE_HEADERS });
-  } catch {
+  } catch (cause) {
+    console.error("[registered-assets] request failed", { stage: lookupStage, error: cause instanceof Error ? cause.message : "Unknown error" });
     return NextResponse.json({ error: "Registered assets could not be loaded." }, { status: 503, headers: PRIVATE_HEADERS });
   }
 }
