@@ -41,6 +41,7 @@ export async function GET() {
   // RLS limits workspaces and memberships to the signed-in user's access.
   return NextResponse.json(
     {
+      userId: user.id,
       workspaces: (data ?? []).map((workspace) => ({
         ...workspace,
         role: roles.get(workspace.id) ?? "viewer",

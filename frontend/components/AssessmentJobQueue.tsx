@@ -45,6 +45,7 @@ const JOB_TYPES = [
 
 export default function AssessmentJobQueue() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [currentUserId, setCurrentUserId] = useState("");
   const [workspaceId, setWorkspaceId] = useState("");
   const [engagements, setEngagements] = useState<Engagement[]>([]);
   const [registeredAssets, setRegisteredAssets] = useState<RegisteredAsset[]>([]);
@@ -79,13 +80,14 @@ export default function AssessmentJobQueue() {
     async function initialize() {
       try {
         const response = await fetch("/api/workspaces", { cache: "no-store" });
-        const result = await response.json() as { error?: string; workspaces?: Workspace[] };
+        const result = await response.json() as { error?: string; userId?: string; workspaces?: Workspace[] };
         if (!response.ok) throw new Error(result.error || "Workspaces could not be loaded.");
         const available = Array.isArray(result.workspaces) ? result.workspaces : [];
         if (!available.length) throw new Error("No workspace is available for this account.");
         const preferred = typeof window !== "undefined" ? localStorage.getItem("pforge-active-workspace-v1") : null;
         const selected = available.find((item) => item.id === preferred) || available[0];
         if (cancelled) return;
+        setCurrentUserId(typeof result.userId === "string" ? result.userId : "");
         setWorkspaces(available);
         setWorkspaceId(selected.id);
       } catch (cause) {
@@ -287,10 +289,11 @@ export default function AssessmentJobQueue() {
             {job.approval_status === "approved" && job.status === "queued" && canApprove && <div className="mt-3">
               <button type="button" disabled={Boolean(busy)} onClick={() => void dispatch(job.id)} className="rounded-lg border border-sky-400/20 px-3 py-2 text-[10px] text-sky-200 disabled:opacity-40">{busy === job.id ? "Dispatching…" : "Dispatch to local worker"}</button>
             </div>}
-            {job.approval_status === "pending" && canApprove && <div className="mt-3 flex gap-2">
+            {job.approval_status === "pending" && canApprove && job.created_by !== currentUserId && <div className="mt-3 flex gap-2">
               <button type="button" disabled={Boolean(busy)} onClick={() => void decide(job.id, "approved")} className="rounded-lg border border-emerald-400/20 px-3 py-2 text-[10px] text-emerald-200 disabled:opacity-40">Approve</button>
               <button type="button" disabled={Boolean(busy)} onClick={() => void decide(job.id, "rejected")} className="rounded-lg border border-rose-400/20 px-3 py-2 text-[10px] text-rose-200 disabled:opacity-40">Reject</button>
             </div>}
+            {job.approval_status === "pending" && canApprove && job.created_by === currentUserId && <p className="mt-3 text-[10px] text-amber-200">You submitted this request. Another workspace owner or admin must approve or reject it.</p>}
             <div className="mt-3 border-t border-white/[0.06] pt-2">
               {(eventByJob.get(job.id) || []).slice(0, 3).map((event) => <p key={event.id} className="mt-1 text-[9px] text-slate-500">{event.event_type.replaceAll("_", " ")} · {event.summary}</p>)}
               <details className="mt-3 rounded-lg border border-white/[0.06] bg-black/10 p-3">
